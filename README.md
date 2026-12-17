@@ -121,6 +121,8 @@ notes:
   shown in a built-in viewer that works on phones and loads only the pages
   you look at.
 - Your own notes, on the whole recipe or on any step, kept on the device.
+  **Clear notes** removes them all, only the step notes, or only the recipe
+  note, after asking.
 - Export the recipe exactly as configured: print or save as PDF (a clean
   cookbook-style layout), download Markdown, or copy as text. Your notes go
   along, each under its step or at the end for the whole recipe, unless you

@@ -135,6 +135,13 @@ ui:
   step_note_edit: Editar tu nota del paso {n}
   step_note_placeholder: Una nota para este paso (se guarda en este dispositivo)
   export_notes: Incluir tus notas
+  notes_clear: Borrar notas
+  notes_clear_all: Todas las notas ({n})
+  notes_clear_steps: Solo las notas de los pasos ({n})
+  notes_clear_recipe: Solo la nota de la receta
+  notes_clear_warn: Las notas borradas no se pueden recuperar.
+  notes_cleared: Notas borradas
+  cancel: Cancelar
   prev_step: Paso anterior
   next_step: Paso siguiente
   step_of: "Paso {n} de {total}"

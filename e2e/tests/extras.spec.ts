@@ -441,6 +441,57 @@ test("notes on steps and on the recipe stay on the device and go into exports", 
   await expect(page.locator(".step").nth(1).locator(".step-comment-add")).toBeAttached();
 });
 
+test("clearing notes asks first, and can clear only step notes or only the recipe note", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded")) {
+      localStorage.setItem("gc:n:french-toast", JSON.stringify("Recipe note."));
+      localStorage.setItem("gc:sn:french-toast", JSON.stringify({ "0.0": "First.", "0.1": "Second." }));
+      sessionStorage.setItem("seeded", "1");
+    }
+  });
+  await page.goto("/recipes/french-toast/");
+  const clear = page.locator("#notes-clear");
+  const sheet = page.locator("dialog.notes-clear-sheet");
+  await expect(clear).toBeVisible();
+
+  // Cancelling keeps everything.
+  await clear.click();
+  await expect(sheet.getByLabel("All notes (3)")).toBeChecked();
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(sheet).not.toBeVisible();
+  await expect(page.locator(".step-comment-text")).toHaveCount(2);
+
+  // Only the step notes.
+  await clear.click();
+  await sheet.getByLabel("Only notes on steps (2)").check();
+  await sheet.getByRole("button", { name: "Clear notes" }).click();
+  await expect(page.locator(".step-comment-text")).toHaveCount(0);
+  await expect(page.locator("#my-notes-text")).toHaveValue("Recipe note.");
+  await page.reload();
+  await expect(page.locator(".step-comment-text")).toHaveCount(0);
+  await expect(page.locator("#my-notes-text")).toHaveValue("Recipe note.");
+
+  // Only the recipe note; step notes are gone, so that choice is off.
+  await page.locator(".step").first().locator(".step-comment-add").click();
+  await page.keyboard.type("Kept.");
+  await page.locator("h1").click();
+  await clear.click();
+  await sheet.getByLabel("Only the note on the recipe").check();
+  await sheet.getByRole("button", { name: "Clear notes" }).click();
+  await expect(page.locator("#my-notes-text")).toHaveValue("");
+  await expect(page.locator(".step").first().locator(".step-comment-text")).toContainText("Kept.");
+
+  // All of them; then there's nothing to clear.
+  await clear.click();
+  await expect(sheet.getByLabel("Only the note on the recipe")).toBeDisabled();
+  await sheet.getByRole("button", { name: "Clear notes" }).click();
+  await expect(page.locator(".step-comment-text")).toHaveCount(0);
+  await expect(clear).toBeHidden();
+  expect(
+    await page.evaluate(() => [localStorage.getItem("gc:n:french-toast"), localStorage.getItem("gc:sn:french-toast")]),
+  ).toEqual([null, null]);
+});
+
 test("an included recipe folds its ingredients and steps in, scaled", async ({ page, request }) => {
   await page.goto("/recipes/buttermilk-pancakes/?o.topping=1");
   const section = page.locator("#ingredients .ing-section", { hasText: "Brown butter drizzle" });

@@ -462,6 +462,15 @@
   .my-notes textarea {
     @apply mt-3 block w-full resize-y rounded-xl border border-stone-200 bg-transparent p-3 text-base outline-none focus:border-accent dark:border-stone-700;
   }
+  .notes-clear {
+    @apply mt-2;
+  }
+  .confirm-btns {
+    @apply flex justify-end gap-2;
+  }
+  .danger-btn {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-red-700 px-4 py-2 text-sm font-medium text-white transition active:scale-[0.98];
+  }
   .print-only {
     @apply hidden;
   }
@@ -783,6 +792,7 @@
   .swap-btn,
   .ref-open,
   .step-comment-add,
+  .notes-clear,
   .print-no-notes .step-comment,
   .print-no-notes .my-notes,
   .cook-nav,

@@ -247,6 +247,41 @@ export function initRecipe(): void {
     if (!wrap) return;
     const n = readerNotes();
     wrap.hidden = !n.recipe && Object.keys(n.steps ?? {}).length === 0;
+    const clear = $("notes-clear");
+    if (clear) clear.hidden = !recipeNote().trim() && Object.keys(stepNotes).length === 0;
+  }
+
+  // "Clear notes": the reader picks which (all, only those on steps, or only
+  // the one on the recipe) and confirms. Step notes on steps the current
+  // options hide count too: they're all this recipe's.
+  function openClearNotes(): void {
+    const steps = Object.keys(stepNotes).length;
+    const hasRecipe = recipeNote().trim() !== "";
+    if (!steps && !hasRecipe) return;
+    const total = steps + (hasRecipe ? 1 : 0);
+    const choice = (v: string, label: string, on: boolean, checked: boolean) =>
+      `<label class="swap-choice"><input type="radio" name="notes-clear-pick" value="${v}"${on ? "" : " disabled"}${checked ? " checked" : ""}><span>${esc(label)}</span></label>`;
+    const body = `<div class="swap-list" role="radiogroup">${choice("all", t("notes_clear_all", { n: num(total) }), true, true)}${choice("steps", t("notes_clear_steps", { n: num(steps) }), steps > 0, false)}${choice("recipe", t("notes_clear_recipe"), hasRecipe, false)}</div>
+  <p class="opt-help">${esc(t("notes_clear_warn"))}</p>
+  <div class="confirm-btns"><button type="submit" class="chip" value="close">${esc(t("cancel"))}</button><button type="button" class="danger-btn" id="notes-clear-go"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>${esc(t("notes_clear"))}</button></div>`;
+    const d = openSheet("notes-clear-sheet", t("notes_clear"), body);
+    d.querySelector("#notes-clear-go")?.addEventListener("click", () => {
+      const pick = d.querySelector<HTMLInputElement>("input[name=notes-clear-pick]:checked")?.value;
+      if (pick === "all" || pick === "steps") {
+        for (const k of Object.keys(stepNotes)) delete stepNotes[k];
+        save(keyStepNotes, undefined);
+        paintStepNotes();
+      }
+      if (pick === "all" || pick === "recipe") {
+        save(keyNotes, undefined);
+        const area = $<HTMLTextAreaElement>("my-notes-text");
+        if (area) area.value = "";
+      }
+      d.close();
+      paintNotesToggle();
+      toast(t("notes_cleared"));
+      $("my-notes")?.querySelector("summary")?.focus();
+    });
   }
 
   function paintSteps(): void {
@@ -605,6 +640,7 @@ export function initRecipe(): void {
       paintNotesToggle();
     });
   }
+  $("notes-clear")?.addEventListener("click", openClearNotes);
   const exportNotes = $<HTMLInputElement>("export-notes");
   // Whether exports (and printing, however it's started) include them.
   const paintExportNotes = (on: boolean) => {

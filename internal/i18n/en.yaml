@@ -156,6 +156,13 @@ ui:
   step_note_edit: Edit your note on step {n}
   step_note_placeholder: A note for this step (kept on this device)
   export_notes: Include your notes
+  notes_clear: Clear notes
+  notes_clear_all: All notes ({n})
+  notes_clear_steps: Only notes on steps ({n})
+  notes_clear_recipe: Only the note on the recipe
+  notes_clear_warn: Cleared notes can't be brought back.
+  notes_cleared: Notes cleared
+  cancel: Cancel
   prev_step: Previous step
   next_step: Next step
   step_of: "Step {n} of {total}"
