@@ -170,6 +170,7 @@ type AmountC struct {
 
 // StepSectionC is a group of steps.
 type StepSectionC struct {
+	ID    string     `json:"-"` // for `- include: other.<id>` (from `id:` or the source title)
 	Title string     `json:"title,omitempty"`
 	When  *expr.Expr `json:"when,omitempty"`
 	Items []StepC    `json:"items"`

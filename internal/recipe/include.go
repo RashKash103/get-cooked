@@ -20,6 +20,7 @@ import (
 //	    with: { toast: 4 }  # set its options and params
 //	steps:
 //	  - include: brown_butter   # where its steps go (default: first)
+//	  - include: brown_butter.finish   # or one of its step sections
 //
 // The included recipe is compiled on its own (in the same language), then
 // copied in with every id, option and var prefixed by the include's id
@@ -43,7 +44,8 @@ type includeDraft struct {
 	bound  map[string]*expr.Expr // options and params set with `with:`
 	eq     map[string]string     // its equipment id → id in this recipe
 	keys   map[string]string     // its Ings keys → keys in this recipe
-	placed bool                  // its steps were placed with `- include: id`
+	placed map[int]bool          // its step sections placed so far
+	rest   bool                  // `- include: id` placed the rest
 }
 
 // include resolves an `include:` ingredient entry (pass 1): it compiles the
@@ -88,7 +90,7 @@ func (cc *cctx) include(it *IngItem, slug string) *includeDraft {
 		cc.errAt(l, "%s", msg)
 		return nil
 	}
-	d := &includeDraft{id: id, prefix: id + IncludeSep, it: it, part: part, loc: l, bound: map[string]*expr.Expr{}, eq: map[string]string{}, keys: map[string]string{}}
+	d := &includeDraft{id: id, prefix: id + IncludeSep, it: it, part: part, loc: l, bound: map[string]*expr.Expr{}, eq: map[string]string{}, keys: map[string]string{}, placed: map[int]bool{}}
 	d.title = cc.tr(it.Title)
 	if d.title == "" {
 		d.title = part.Title
@@ -319,11 +321,16 @@ func (cc *cctx) includeIngredients(comp *Compiled, d *includeDraft, r *Recipe) {
 	}
 }
 
-// includeSteps returns an include's step sections.
-func (cc *cctx) includeSteps(d *includeDraft) []StepSectionC {
+// includeSteps returns the include's step sections that aren't placed yet
+// and pick accepts (by index), marking them placed.
+func (cc *cctx) includeSteps(d *includeDraft, pick func(i int, sec StepSectionC) bool) []StepSectionC {
 	rn := d.renamer()
 	var out []StepSectionC
-	for _, sec := range d.part.C.Steps {
+	for i, sec := range d.part.C.Steps {
+		if d.placed[i] || !pick(i, sec) {
+			continue
+		}
+		d.placed[i] = true
 		sc := StepSectionC{Title: sec.Title, When: and(d.when, rn.expr(sec.When)), L: sec.L, Items: []StepC{}}
 		if sc.Title == "" {
 			sc.Title = d.title
@@ -342,15 +349,68 @@ func (cc *cctx) includeSteps(d *includeDraft) []StepSectionC {
 	return out
 }
 
+// placeInclude handles `- include: id` (the sections not placed by name)
+// and `- include: id.section` (one section) in steps.
+func (cc *cctx) placeInclude(ref string, named map[string]bool, l Loc) []StepSectionC {
+	id, sec, _ := strings.Cut(ref, ".")
+	d := cc.includes[id]
+	if d == nil {
+		msg := fmt.Sprintf("include: %q isn't an include in `ingredients:`", id)
+		ids := make([]string, 0, len(cc.includes))
+		for k := range cc.includes {
+			ids = append(ids, k)
+		}
+		sort.Strings(ids)
+		if s := suggest(id, ids); s != "" {
+			msg += fmt.Sprintf(" (did you mean %q?)", s)
+		}
+		cc.errAt(l, "%s", msg)
+		return nil
+	}
+	if sec == "" {
+		if d.rest {
+			cc.errAt(l, "include: the steps of %q are already placed", id)
+			return nil
+		}
+		d.rest = true
+		return cc.includeSteps(d, func(_ int, s StepSectionC) bool { return s.ID == "" || !named[id+"."+s.ID] })
+	}
+	var ids []string
+	found := -1
+	for i, s := range d.part.C.Steps {
+		if s.ID != "" {
+			ids = append(ids, s.ID)
+		}
+		if s.ID == sec && found < 0 {
+			found = i
+		}
+	}
+	switch {
+	case found < 0:
+		msg := fmt.Sprintf("include: %q has no step section %q", d.it.Include, sec)
+		if s := suggest(sec, ids); s != "" {
+			msg += fmt.Sprintf(" (did you mean %q?)", id+"."+s)
+		} else if len(ids) > 0 {
+			msg += fmt.Sprintf(" (it has: %s)", strings.Join(ids, ", "))
+		} else {
+			msg += " (its steps have no sections; place them all with `- include: " + id + "`)"
+		}
+		cc.errAt(l, "%s", msg)
+		return nil
+	case d.placed[found]:
+		cc.errAt(l, "include: the %q steps of %q are already placed", sec, id)
+		return nil
+	}
+	return cc.includeSteps(d, func(i int, _ StepSectionC) bool { return i == found })
+}
+
 // includeRest adds the includes' notes and conversion info, and puts the
 // steps of includes that weren't placed before the recipe's own.
 func (cc *cctx) includeRest(comp *Compiled) {
 	var first []StepSectionC
 	for _, d := range cc.incOrder {
 		rn := d.renamer()
-		if !d.placed {
-			first = append(first, cc.includeSteps(d)...)
-		}
+		first = append(first, cc.includeSteps(d, func(int, StepSectionC) bool { return true })...)
 		for _, n := range d.part.C.Notes {
 			comp.Notes = append(comp.Notes, NoteC{When: and(d.when, rn.expr(n.When)), Kind: n.Kind, Text: rn.tmpl(n.Text), L: n.L})
 		}

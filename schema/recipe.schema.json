@@ -749,8 +749,9 @@
       ],
       "properties": {
         "include": {
-          "$ref": "#/$defs/identifier",
-          "description": "Place the steps of the include with this id here (default: before the recipe's own steps)."
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "description": "Place the steps of the include with this id here (default: before the recipe's own steps), or one of its step sections: id.section."
         }
       }
     },
@@ -763,6 +764,10 @@
       "properties": {
         "section": {
           "type": "string"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier",
+          "description": "Names the section for recipes that include this one (`- include: other.<id>`). Default: from the title."
         },
         "when": {
           "$ref": "#/$defs/when"

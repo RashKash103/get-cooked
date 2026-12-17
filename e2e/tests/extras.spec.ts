@@ -464,3 +464,28 @@ test("an included recipe folds its ingredients and steps in, scaled", async ({ p
   await expect(page.locator("#ingredients")).not.toContainText("Brown butter");
   expect((await request.get("/recipes/brown-butter/")).status()).toBe(404);
 });
+
+test("notes saved by earlier versions still show and export", async ({ page }) => {
+  // v0.9.0 kept the recipe note as a JSON string under gc:n:<slug>.
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded")) {
+      localStorage.setItem("gc:n:french-toast", JSON.stringify("Old note\nfrom last year."));
+      sessionStorage.setItem("seeded", "1");
+    }
+  });
+  await page.goto("/recipes/french-toast/");
+  await expect(page.locator("#my-notes")).toHaveAttribute("open", "");
+  await expect(page.locator("#my-notes-text")).toHaveValue("Old note\nfrom last year.");
+  await expect(page.locator(".step-comment-add").first()).toBeAttached();
+  await page.locator("#export-menu summary").click();
+  await expect(page.locator("#export-notes-wrap")).toBeVisible();
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.locator('[data-export="md"]').click()]);
+  const chunks: Buffer[] = [];
+  for await (const c of await dl.createReadStream()) chunks.push(c as Buffer);
+  expect(Buffer.concat(chunks).toString("utf8")).toContain("## Your notes\n\nOld note\nfrom last year.\n");
+  // Still there after a reload, untouched.
+  await page.reload();
+  expect(await page.evaluate(() => localStorage.getItem("gc:n:french-toast"))).toBe(
+    JSON.stringify("Old note\nfrom last year."),
+  );
+});

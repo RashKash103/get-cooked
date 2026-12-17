@@ -1065,6 +1065,14 @@ func (cc *cctx) amountC(s Src, scale *bool) *AmountC {
 }
 
 func (cc *cctx) steps(f *File, comp *Compiled) {
+	// Sections of included recipes placed by name (`- include: id.section`);
+	// a plain `- include: id` places the rest.
+	named := map[string]bool{}
+	for _, e := range f.Steps {
+		if e.Step != nil && strings.Contains(e.Step.Include, ".") {
+			named[e.Step.Include] = true
+		}
+	}
 	var implicit *StepSectionC
 	for _, e := range f.Steps {
 		if e.Section != nil {
@@ -1072,10 +1080,18 @@ func (cc *cctx) steps(f *File, comp *Compiled) {
 				comp.Steps = append(comp.Steps, *implicit)
 				implicit = nil
 			}
-			sc := StepSectionC{Title: cc.tr(e.Section.Section), When: cc.when(e.Section.When), L: cc.loc(e.Section.Line, 0), Items: []StepC{}}
+			sid := e.Section.ID
+			if sid == "" {
+				sid = identFrom(e.Section.Section)
+			}
+			sc := StepSectionC{ID: sid, Title: cc.tr(e.Section.Section), When: cc.when(e.Section.When), L: cc.loc(e.Section.Line, 0), Items: []StepC{}}
 			for _, sub := range e.Section.Steps {
 				if sub.Section != nil {
 					cc.errAt(cc.loc(sub.Section.Line, 0), "step sections cannot be nested")
+					continue
+				}
+				if sub.Step.Include != "" {
+					cc.errAt(cc.loc(sub.Step.Line, 0), "include: goes at the top level of `steps:`, not inside a section (it brings its own)")
 					continue
 				}
 				sc.Items = append(sc.Items, cc.step(sub.Step))
@@ -1084,28 +1100,12 @@ func (cc *cctx) steps(f *File, comp *Compiled) {
 			continue
 		}
 		if inc := e.Step.Include; inc != "" {
-			d := cc.includes[inc]
-			switch {
-			case d == nil:
-				msg := fmt.Sprintf("include: %q isn't an include in `ingredients:`", inc)
-				ids := make([]string, 0, len(cc.includes))
-				for id := range cc.includes {
-					ids = append(ids, id)
-				}
-				sort.Strings(ids)
-				if s := suggest(inc, ids); s != "" {
-					msg += fmt.Sprintf(" (did you mean %q?)", s)
-				}
-				cc.errAt(cc.loc(e.Step.Line, 0), "%s", msg)
-			case d.placed:
-				cc.errAt(cc.loc(e.Step.Line, 0), "include: the steps of %q are already placed", inc)
-			default:
+			if secs := cc.placeInclude(inc, named, cc.loc(e.Step.Line, 0)); len(secs) > 0 {
 				if implicit != nil {
 					comp.Steps = append(comp.Steps, *implicit)
 					implicit = nil
 				}
-				d.placed = true
-				comp.Steps = append(comp.Steps, cc.includeSteps(d)...)
+				comp.Steps = append(comp.Steps, secs...)
 			}
 			continue
 		}

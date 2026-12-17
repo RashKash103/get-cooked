@@ -312,6 +312,30 @@ steps:
   - Drizzle @brown_butter.butter{-} over the top.   # its ingredients: @id.ingredient
 ```
 
+- **Weaving steps in.** When the included recipe's steps come in sections,
+  you can place each section separately, between your own steps:
+
+  ```yaml
+  # pie-crust.yaml
+  steps:
+    - section: Make the dough
+      steps: [...]
+    - section: Blind bake
+      id: bake                   # optional; default: from the title (blind_bake)
+      steps: [...]
+
+  # apple-pie.yaml
+  steps:
+    - include: crust             # its sections not placed by name: the dough
+    - Make the filling while the dough chills.
+    - include: crust.bake        # then the bake
+    - Fill and bake.
+  ```
+
+  Sections you don't place go where `- include: crust` is, or before your own
+  steps when there's none. Each section keeps its title (untitled ones take
+  the include's `title:`), and a name that doesn't match lists the ones that
+  do.
 - The amount works like an ingredient's: a number scales with this recipe
   (`scale: false` keeps it fixed), a string is an expression, and no amount
   means its default servings. With `unit:`, the amount is measured against

@@ -588,6 +588,16 @@ ingredients:
 steps:
   - Melt @butter and swirl ~{toast} (or {long} min){if sage} with @sage_leaves{end}.
 `,
+		"crust": `title: Crust
+servings: 1
+ingredients: [{ id: flour, name: flour, amount: 1, unit: cup }]
+steps:
+  - section: Make the dough
+    steps: [Mix @flour.]
+  - section: Bake it
+    id: bake
+    steps: [Bake blind.]
+`,
 		"a": "title: A\nservings: 1\ningredients: [{ include: b }]\nsteps: [Go.]\n",
 		"b": "title: B\nservings: 1\ningredients: [{ include: a }]\nsteps: [Go.]\n",
 	}
@@ -650,6 +660,26 @@ steps:
 		t.Errorf("8 servings with sage: %v", got)
 	}
 
+	// Its step sections can be woven between this recipe's steps; the ones
+	// not placed by name go where `- include: id` says, or first.
+	order := func(steps string) string {
+		t.Helper()
+		r, ds := compile("title: Pie\nservings: 1\ningredients: [{ include: crust }]\nsteps:\n" + steps)
+		if ds.HasErrors() {
+			t.Fatal(ds)
+		}
+		return strings.ReplaceAll(stepText(render(t, r, State{})), "\n", " | ")
+	}
+	if got := order("  - include: crust\n  - Make the filling.\n  - include: crust.bake\n"); got != "Mix 1 cup flour. | Make the filling. | Bake blind." {
+		t.Errorf("woven: %s", got)
+	}
+	if got := order("  - Make the filling.\n  - include: crust.bake\n"); got != "Mix 1 cup flour. | Make the filling. | Bake blind." {
+		t.Errorf("rest first: %s", got)
+	}
+	if got := order("  - include: crust.bake\n  - Cool.\n  - include: crust.make_the_dough\n"); got != "Bake blind. | Cool. | Mix 1 cup flour." {
+		t.Errorf("ids from titles: %s", got)
+	}
+
 	// Mistakes are reported where they're made.
 	for _, tc := range []struct{ src, want string }{
 		{"title: X\nservings: 1\ningredients: [{ include: nope }]\nsteps: [Go.]\n", `recipe "nope" not found`},
@@ -659,6 +689,9 @@ steps:
 		{"title: X\nservings: 1\ningredients: [{ include: brown-butter }]\nsteps: [Use @brown_butter.buter.]\n", "did you mean @brown_butter.butter?"},
 		{"title: X\nservings: 1\ningredients: [{ include: brown-butter }]\nsteps: [{ include: brown_buter }]\n", `"brown_buter" isn't an include`},
 		{"title: X\nservings: 1\ningredients: [{ include: a, unit: tbsp, amount: 1 }]\nsteps: [Go.]\n", ""},
+		{"title: X\nservings: 1\ningredients: [{ include: crust }]\nsteps: [{ include: crust.bak }]\n", `no step section "bak" (did you mean "crust.bake"?)`},
+		{"title: X\nservings: 1\ningredients: [{ include: crust }]\nsteps: [{ include: crust.bake }, { include: crust.bake }]\n", "already placed"},
+		{"title: X\nservings: 1\ningredients: [{ include: brown-butter }]\nsteps: [{ include: brown_butter.x }]\n", "its steps have no sections"},
 		{"title: X\nservings: 1\ningredients: [{ include: brown-butter, amount: 1, unit: clove }]\nsteps: [Go.]\n", "can't be converted"},
 		{"title: X\nservings: 1\ningredients: [{ section: S, items: [{ include: brown-butter }] }]\nsteps: [Go.]\n", "top level"},
 	} {

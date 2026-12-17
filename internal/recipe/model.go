@@ -395,6 +395,7 @@ type StepEntry struct {
 // StepSection groups steps.
 type StepSection struct {
 	Section string      `yaml:"section"`
+	ID      string      `yaml:"id"` // names it for recipes that include this one (default: from the title)
 	When    Src         `yaml:"when"`
 	Steps   []StepEntry `yaml:"steps"`
 	Line    int         `yaml:"-"`

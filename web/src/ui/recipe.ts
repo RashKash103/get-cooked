@@ -168,7 +168,16 @@ export function initRecipe(): void {
 
   // The reader's notes on steps, kept on this device. Each step shows its
   // note, or a quiet "Add a note" button; either opens an editor in place.
-  const stepNotes = load<Record<string, string>>(keyStepNotes, {});
+  // (Notes from before step notes existed use the same key, gc:n:<slug>.)
+  const recipeNote = (): string => {
+    const v = load<unknown>(keyNotes, "");
+    return typeof v === "string" ? v : "";
+  };
+  const storedSteps = load<unknown>(keyStepNotes, {});
+  const stepNotes: Record<string, string> =
+    storedSteps && typeof storedSteps === "object" && !Array.isArray(storedSteps)
+      ? Object.fromEntries(Object.entries(storedSteps).filter(([, v]) => typeof v === "string"))
+      : {};
   const pencil = `<svg class="icon" aria-hidden="true"><use href="#i-pencil"></use></svg>`;
 
   function stepNoteHTML(li: HTMLElement): string {
@@ -226,7 +235,7 @@ export function initRecipe(): void {
 
   // The reader's notes for exports: only those on steps the recipe shows now.
   function readerNotes(): ReaderNotes {
-    const recipe = load<string>(keyNotes, "");
+    const recipe = recipeNote();
     const keys = new Set([...document.querySelectorAll<HTMLElement>("#steps .step")].map((s) => s.dataset.k ?? ""));
     const steps = Object.fromEntries(Object.entries(stepNotes).filter(([k, v]) => keys.has(k) && v.trim()));
     return { recipe: recipe.trim() ? recipe : undefined, steps };
@@ -589,7 +598,7 @@ export function initRecipe(): void {
   // Personal notes, kept on this device.
   const notes = $<HTMLTextAreaElement>("my-notes-text");
   if (notes) {
-    notes.value = load<string>(keyNotes, "");
+    notes.value = recipeNote();
     if (notes.value) ($("my-notes") as HTMLDetailsElement).open = true;
     notes.addEventListener("input", () => {
       save(keyNotes, notes.value.trim() ? notes.value : undefined);
