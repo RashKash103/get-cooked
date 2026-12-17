@@ -66,12 +66,13 @@ Everything in `docs/design.md` is implemented, tested and committed:
 - v0.9.0 (2026-11-20): ingredient `ladder:` (per-ingredient US display steps
   mixing volume and counted units, e.g. tbsp ⇄ sticks of butter); Go/TS
   ladder code shared via climb(base, rungs, size).
-- Unreleased (2026-12-17): issues #8/#9 (step mentions of a recipe are toggles
+- v0.10.0 (2026-12-17): issues #8/#9 (step mentions of a recipe are toggles
   with a ↗ link; back returns to the recipe you came from, named); reader notes
-  on any step (gc:sn:<slug>, keyed by StepM.k = "section.item" position) and in
-  exports (Markdown/text/print, "Include your notes" toggle); `include:` of one
-  recipe in another (compile-time expansion under `<id>__`, `params:`,
-  `with:`, `part: true`). Dependabot #14/#11 await a token with `workflow` scope.
+  on any step (gc:sn:<slug>, keyed by StepM.k = "section.item" position; the
+  recipe note keeps gc:n:<slug> from earlier versions) and in exports
+  (Markdown/text/print, "Include your notes" toggle); `include:` of one recipe
+  in another (compile-time expansion under `<id>__`, `params:`, `with:`,
+  `part: true`, step sections woven in with `- include: id.section`).
 - To release: tag `vX.Y.Z` and push the tag; the Release workflow does the rest.
 
 ## Ideas
