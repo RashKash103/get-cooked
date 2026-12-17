@@ -97,13 +97,18 @@ test("back control returns to the list with search kept, or links home", async (
   await expect(page.locator("#search")).toHaveValue("bread");
   await expect(page.locator(".card:visible")).toHaveCount(2);
 
-  // From another recipe it still goes to the recipes page.
+  // From another recipe it goes back to that recipe, and names it.
   await page.goto("/recipes/french-toast/");
+  await page.locator(".ing[data-id=bread] .ing-check").check();
   await page.locator(".ing[data-id=bread] a").click();
   await expect(page).toHaveURL(/sandwich-bread/);
-  await expect(page.locator("#back")).toHaveText("All recipes");
+  await expect(page.locator("#back")).toHaveText("Custardy French Toast");
   await page.locator("#back").click();
-  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+  await expect(page).toHaveURL(/french-toast\/$/);
+  await expect(page.locator(".ing[data-id=bread] .ing-check")).toBeChecked();
+  // A recipe opened directly still leads to the recipes page.
+  await page.goto("/recipes/sandwich-bread/");
+  await expect(page.locator("#back")).toHaveText("All recipes");
 
   // After switching language it goes to that language's recipes page.
   await page.goto("/");

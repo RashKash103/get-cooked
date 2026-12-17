@@ -365,6 +365,17 @@ test("an ingredient another recipe makes links to it, measured and converted", a
   await expect(page.locator("#list-items").getByRole("link", { name: "cinnamon sugar" })).toBeVisible();
 });
 
+test("a step mention of another recipe ticks off; its arrow opens the recipe", async ({ page }) => {
+  await page.goto("/recipes/french-toast/");
+  const ref = page.locator('.step .ref[data-ing="bread"]').first();
+  await ref.click();
+  await expect(ref).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/french-toast\/$/);
+  await expect(page.locator(".ing[data-id=bread] .ing-check")).toBeChecked();
+  await page.locator(".step .ref-open").first().click();
+  await expect(page).toHaveURL(/sandwich-bread/);
+});
+
 test("servings opened from a link don't replace the recipe's own setting", async ({ page }) => {
   await page.goto("/recipes/cinnamon-sugar/");
   await page.locator('[data-servings="1"]').click();

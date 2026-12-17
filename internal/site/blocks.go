@@ -143,10 +143,11 @@ func renderSegs(segs []runtime.Seg, base string, label string) string {
 				inner = `<span class="ref-q">` + esc(s.Q) + `</span>` + esc(s.J)
 			}
 			inner += esc(s.V)
+			// The mention itself ticks the ingredient off; a recipe it links
+			// to opens from the arrow beside it.
+			fmt.Fprintf(&sb, `<span class="ref" data-ing="%s">%s</span>`, esc(s.ID), inner)
 			if s.Link != nil {
-				fmt.Fprintf(&sb, `<a class="ref ref-link" href="%s">%s</a>`, esc(linkHref(base, s.Link)), inner)
-			} else {
-				fmt.Fprintf(&sb, `<span class="ref" data-ing="%s">%s</span>`, esc(s.ID), inner)
+				fmt.Fprintf(&sb, `<a class="ref-open" href="%s"><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg><span class="sr-only">%s</span></a>`, esc(linkHref(base, s.Link)), esc(s.V))
 			}
 		case "eq":
 			sb.WriteString(`<span class="ref-eq">` + esc(s.V) + `</span>`)

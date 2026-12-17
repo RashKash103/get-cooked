@@ -61,6 +61,9 @@
   .back-link {
     @apply -ml-2 inline-flex h-10 items-center gap-1 rounded-full pr-3 pl-1.5 text-sm font-medium text-stone-700 no-underline transition hover:bg-stone-200/70 dark:text-stone-200 dark:hover:bg-stone-800;
   }
+  .back-link span {
+    @apply max-w-[50vw] truncate;
+  }
   .brand {
     @apply font-serif text-lg font-semibold tracking-tight no-underline;
   }
@@ -382,9 +385,15 @@
   .ing-uses {
     @apply mt-0.5 block text-xs text-stone-500 dark:text-stone-400;
   }
-  .ing-link,
-  .ref-link {
+  .ing-link {
     @apply text-accent-ink underline decoration-accent/40 decoration-2;
+  }
+  /* Opens the recipe a step mention links to; the mention itself is a toggle. */
+  .ref-open {
+    @apply -my-1 ml-0.5 inline-flex size-6 items-center justify-center rounded-full bg-accent/10 align-middle text-accent-ink transition active:scale-95;
+  }
+  .ref-open .icon {
+    @apply size-3.5;
   }
   .equip-list {
     @apply space-y-1.5 text-sm;
@@ -742,6 +751,7 @@
   .untranslated,
   .tags,
   .swap-btn,
+  .ref-open,
   .cook-nav,
   .sheet {
     display: none !important;

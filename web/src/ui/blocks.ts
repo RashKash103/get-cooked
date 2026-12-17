@@ -97,9 +97,12 @@ export function renderSegs(segs: Seg[], base: string, label: string): string {
     switch (g.t) {
       case "ing": {
         const inner = (g.q ? `<span class="ref-q">${esc(g.q)}</span>${esc(g.j)}` : "") + esc(g.v);
-        s += g.link
-          ? `<a class="ref ref-link" href="${esc(linkHref(base, g.link))}">${inner}</a>`
-          : `<span class="ref" data-ing="${esc(g.id)}">${inner}</span>`;
+        // The mention itself ticks the ingredient off; a recipe it links to
+        // opens from the arrow beside it.
+        s += `<span class="ref" data-ing="${esc(g.id)}">${inner}</span>`;
+        if (g.link) {
+          s += `<a class="ref-open" href="${esc(linkHref(base, g.link))}"><svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg><span class="sr-only">${esc(g.v)}</span></a>`;
+        }
         break;
       }
       case "eq":
