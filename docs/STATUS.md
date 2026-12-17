@@ -73,6 +73,8 @@ Everything in `docs/design.md` is implemented, tested and committed:
   (Markdown/text/print, "Include your notes" toggle); `include:` of one recipe
   in another (compile-time expansion under `<id>__`, `params:`, `with:`,
   `part: true`, step sections woven in with `- include: id.section`).
+- v0.10.1 (2026-12-17): Clear notes (all, only step notes, or only the
+  recipe note) in a confirming sheet; skills say when to link or include.
 - To release: tag `vX.Y.Z` and push the tag; the Release workflow does the rest.
 
 ## Ideas
