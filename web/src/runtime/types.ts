@@ -136,7 +136,11 @@ export interface Compiled {
   times?: { id: string; label: string; e: IR }[];
   equipment?: { id: string; when?: IR; name: Template; note?: Template }[];
   ingredients: { title?: string; when?: IR; items: IngC[] }[];
-  steps: { title?: string; when?: IR; items: { when?: IR; text: Template; note?: Template; image?: string }[] }[];
+  steps: {
+    title?: string;
+    when?: IR;
+    items: { id?: string; when?: IR; text: Template; note?: Template; image?: string }[];
+  }[];
   notes?: { when?: IR; kind: string; text: Template }[];
   ings?: Record<string, Ing>;
   makes?: { a: number; unit: string; key: string; base?: string; name?: string; plural?: string };

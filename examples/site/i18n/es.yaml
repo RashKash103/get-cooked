@@ -142,6 +142,13 @@ ui:
   notes_clear_warn: Las notas borradas no se pueden recuperar.
   notes_cleared: Notas borradas
   cancel: Cancelar
+  lost_notes: Notas de pasos que cambiaron
+  lost_notes_help: La receta se editó y los pasos de estas notas ya no están o se reescribieron. Mueve cada una a un paso o bórrala.
+  lost_note_move: Mover al paso…
+  lost_note_step: Paso {n}
+  lost_note_moved: Nota movida al paso {n}
+  lost_note_delete: Borrar esta nota
+  lost_note_delete_confirm: ¿Borrar esta nota? No se podrá recuperar.
   prev_step: Paso anterior
   next_step: Paso siguiente
   step_of: "Paso {n} de {total}"

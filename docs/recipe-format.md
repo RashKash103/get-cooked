@@ -442,6 +442,26 @@ notes:
   - Store airtight for 5 days.        # plain note
 ```
 
+### Readers' notes and step ids
+
+Readers can leave their own notes on any step (kept in their browser). When
+you edit a recipe, each note follows its step: if the step moved, or you
+reworded it, the note goes to the step most like the one it was written on.
+A note whose step was removed or rewritten past recognising is listed under
+*Your notes* for the reader to move to a step or delete; it's never dropped.
+
+To keep notes on a step whatever you change about it, give the step an `id:`
+(lowercase letters, digits and underscores, unique in the recipe):
+
+```yaml
+steps:
+  - id: chill
+    text: Cover and refrigerate the dough ~{30}.
+```
+
+Notes already on a step stay with it when you add an `id:`. Don't change or
+reuse an id later: notes on it would be set aside.
+
 Never write ` #` in unquoted YAML text: YAML treats it as a comment and drops the
 rest of the line (`validate` warns about this).
 

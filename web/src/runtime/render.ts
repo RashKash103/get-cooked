@@ -386,7 +386,7 @@ export function render(c: Compiled, st: State): Model {
       const segs = r.segs(st.text);
       r.step = 0;
       const note = r.flat(st.note);
-      items.push({ n, k: `${si}.${ii}`, segs: merge(segs), note, image: st.image ?? "" });
+      items.push({ n, k: stepKey(st, si, ii), segs: merge(segs), note, image: st.image ?? "" });
     }
     if (items.length > 0) m.steps.push({ title: s.title ?? "", items });
   }
@@ -410,3 +410,8 @@ export function render(c: Compiled, st: State): Model {
 }
 
 export { ExprError };
+
+/** A step's key for reader notes: "#" + its id, or its position "section.item". */
+export function stepKey(st: { id?: string }, si: number, ii: number): string {
+  return st.id ? `#${st.id}` : `${si}.${ii}`;
+}

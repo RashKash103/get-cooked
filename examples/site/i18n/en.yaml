@@ -122,6 +122,13 @@ ui:
   notes_clear_warn: Cleared notes can't be brought back.
   notes_cleared: Notes cleared
   cancel: Cancel
+  lost_notes: Notes on steps that changed
+  lost_notes_help: The recipe was edited and the steps these notes were on are gone or rewritten. Move each to a step, or delete it.
+  lost_note_move: Move to step…
+  lost_note_step: Step {n}
+  lost_note_moved: Note moved to step {n}
+  lost_note_delete: Delete this note
+  lost_note_delete_confirm: Delete this note? It can't be brought back.
   prev_step: Previous step
   next_step: Next step
   step_of: "Step {n} of {total}"

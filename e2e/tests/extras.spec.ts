@@ -492,6 +492,63 @@ test("clearing notes asks first, and can clear only step notes or only the recip
   ).toEqual([null, null]);
 });
 
+test("step notes follow their step when the recipe is edited, and lost ones can be moved or deleted", async ({
+  page,
+}) => {
+  // As if saved before an edit: a step was since inserted above "Melt…" (its
+  // note was at 0.2), the soak step was reworded, and one step was removed.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("seeded")) return;
+    const n = (text: string, src: string) => ({ text, src, lang: "en" });
+    localStorage.setItem(
+      "gc:sn:french-toast",
+      JSON.stringify({
+        "0.1": n("Soak note", "Soak each slice 0.5 per side."),
+        "0.2": n(
+          "Melt note",
+          "Melt a little butter in a skillet over medium heat and cook the slices until deep golden, 3 per side.",
+        ),
+        "0.4": n("Cream note", "Whip the cream to soft peaks and dollop it on top."),
+      }),
+    );
+    sessionStorage.setItem("seeded", "1");
+  });
+  await page.goto("/recipes/french-toast/");
+  const note = (n: number) => page.locator(`.step[data-n="${n}"] .step-comment-text`);
+  await expect(note(3)).toContainText("Soak note");
+  await expect(note(4)).toContainText("Melt note");
+  await expect(page.locator(".step-comment-text")).toHaveCount(2);
+
+  // The one with no step left waits under Your notes, opened to show it.
+  await expect(page.locator("#my-notes")).toHaveAttribute("open", "");
+  const lost = page.locator("#lost-notes");
+  await expect(lost).toContainText("Notes on steps that changed");
+  await expect(lost.locator(".lost-note")).toHaveText(/Cream note/);
+  await lost.locator("select").selectOption("0.4");
+  await expect(note(5)).toContainText("Cream note");
+  await expect(lost).toBeHidden();
+
+  // Placed and saved: a reload changes nothing.
+  await page.reload();
+  await expect(note(3)).toContainText("Soak note");
+  await expect(note(5)).toContainText("Cream note");
+
+  // Deleting a lost note asks first.
+  await page.evaluate(() => {
+    const v = JSON.parse(localStorage.getItem("gc:sn:french-toast") ?? "{}");
+    v["?1"] = { text: "Stray", src: "x", lang: "en" };
+    localStorage.setItem("gc:sn:french-toast", JSON.stringify(v));
+  });
+  await page.reload();
+  page.once("dialog", (d) => d.dismiss());
+  await lost.getByRole("button", { name: "Delete this note" }).click();
+  await expect(lost).toContainText("Stray");
+  page.once("dialog", (d) => d.accept());
+  await lost.getByRole("button", { name: "Delete this note" }).click();
+  await expect(lost).toBeHidden();
+  await expect(page.locator(".step-comment-text")).toHaveCount(3);
+});
+
 test("an included recipe folds its ingredients and steps in, scaled", async ({ page, request }) => {
   await page.goto("/recipes/buttermilk-pancakes/?o.topping=1");
   const section = page.locator("#ingredients .ing-section", { hasText: "Brown butter drizzle" });

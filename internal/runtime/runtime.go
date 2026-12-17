@@ -103,7 +103,7 @@ type StepSectionM struct {
 // StepM is a rendered step.
 type StepM struct {
 	N     int    `json:"n"`
-	K     string `json:"k"` // stable position in the recipe ("section.item"), whatever steps options hide
+	K     string `json:"k"` // "#" + its id, or its position ("section.item") whatever steps options hide
 	Segs  []Seg  `json:"segs"`
 	Note  string `json:"note"`
 	Image string `json:"image"`
@@ -429,7 +429,11 @@ func Render(c *recipe.Compiled, st State) (*Model, error) {
 			if err != nil {
 				return nil, err
 			}
-			sec.Items = append(sec.Items, StepM{N: n, K: fmt.Sprintf("%d.%d", si, ii), Segs: merge(segs), Note: note, Image: st.Image})
+			k := fmt.Sprintf("%d.%d", si, ii)
+			if st.ID != "" {
+				k = "#" + st.ID
+			}
+			sec.Items = append(sec.Items, StepM{N: n, K: k, Segs: merge(segs), Note: note, Image: st.Image})
 		}
 		if len(sec.Items) > 0 {
 			m.Steps = append(m.Steps, sec)

@@ -16,6 +16,7 @@ import { download, type Meta, type ReaderNotes, summary, toMarkdown } from "./ex
 import { asciiDigits, num, t } from "./i18n";
 import { addRecipe, inList, itemsFrom } from "./list";
 import { openSheet } from "./sheet";
+import { isLost, parseStepNotes, placeNotes, stepRefs } from "./stepnotes";
 import { load, save } from "./storage";
 import { pickTimer, startTimer } from "./timers";
 import { toast } from "./toast";
@@ -173,15 +174,24 @@ export function initRecipe(): void {
     const v = load<unknown>(keyNotes, "");
     return typeof v === "string" ? v : "";
   };
-  const storedSteps = load<unknown>(keyStepNotes, {});
-  const stepNotes: Record<string, string> =
-    storedSteps && typeof storedSteps === "object" && !Array.isArray(storedSteps)
-      ? Object.fromEntries(Object.entries(storedSteps).filter(([, v]) => typeof v === "string"))
-      : {};
+  // Step notes follow their step when the recipe is edited (see stepnotes.ts).
+  const lang = document.documentElement.lang;
+  const refs = stepRefs(c);
+  const stored = parseStepNotes(load<unknown>(keyStepNotes, {}));
+  const stepNotes = placeNotes(stored, refs, lang);
+  const saveStepNotes = () => save(keyStepNotes, Object.keys(stepNotes).length ? stepNotes : undefined);
+  if (JSON.stringify(stepNotes) !== JSON.stringify(stored)) saveStepNotes();
+  const noteText = (k: string) => stepNotes[k]?.text ?? "";
+  const setStepNote = (k: string, text: string) => {
+    const ref = refs.find((r) => r.k === k);
+    if (text.trim() && ref) stepNotes[k] = { text, src: ref.src, lang };
+    else delete stepNotes[k];
+    saveStepNotes();
+  };
   const pencil = `<svg class="icon" aria-hidden="true"><use href="#i-pencil"></use></svg>`;
 
   function stepNoteHTML(li: HTMLElement): string {
-    const text = stepNotes[li.dataset.k ?? ""] ?? "";
+    const text = noteText(li.dataset.k ?? "");
     if (!text) return `<button type="button" class="step-comment-add">${pencil}${esc(t("step_note_add"))}</button>`;
     const label = t("step_note_edit", { n: num(Number(li.dataset.n)) });
     return `<button type="button" class="step-comment-text" aria-label="${esc(label)}">${pencil}<span><span class="sr-only">${esc(t("step_note"))}: </span>${esc(text)}</span></button>`;
@@ -211,14 +221,10 @@ export function initRecipe(): void {
     area.rows = 2;
     area.placeholder = t("step_note_placeholder");
     area.setAttribute("aria-label", t("step_note"));
-    area.value = stepNotes[k] ?? "";
+    area.value = noteText(k);
     box.replaceChildren(area);
     area.focus();
-    area.addEventListener("input", () => {
-      if (area.value.trim()) stepNotes[k] = area.value;
-      else delete stepNotes[k];
-      save(keyStepNotes, Object.keys(stepNotes).length ? stepNotes : undefined);
-    });
+    area.addEventListener("input", () => setStepNote(k, area.value));
     const close = () => {
       box.innerHTML = stepNoteHTML(li);
       paintNotesToggle();
@@ -237,7 +243,11 @@ export function initRecipe(): void {
   function readerNotes(): ReaderNotes {
     const recipe = recipeNote();
     const keys = new Set([...document.querySelectorAll<HTMLElement>("#steps .step")].map((s) => s.dataset.k ?? ""));
-    const steps = Object.fromEntries(Object.entries(stepNotes).filter(([k, v]) => keys.has(k) && v.trim()));
+    const steps = Object.fromEntries(
+      Object.entries(stepNotes)
+        .filter(([k, v]) => keys.has(k) && v.text.trim())
+        .map(([k, v]) => [k, v.text]),
+    );
     return { recipe: recipe.trim() ? recipe : undefined, steps };
   }
 
@@ -249,7 +259,59 @@ export function initRecipe(): void {
     wrap.hidden = !n.recipe && Object.keys(n.steps ?? {}).length === 0;
     const clear = $("notes-clear");
     if (clear) clear.hidden = !recipeNote().trim() && Object.keys(stepNotes).length === 0;
+    paintLostNotes();
   }
+
+  // Notes whose step was changed past recognising or removed: listed under
+  // "Your notes" to move to a step or delete, never silently dropped.
+  function paintLostNotes(): void {
+    const box = $("lost-notes");
+    if (!box) return;
+    const lost = Object.entries(stepNotes).filter(([k]) => isLost(k));
+    box.hidden = lost.length === 0;
+    if (!lost.length) {
+      box.replaceChildren();
+      return;
+    }
+    const shown = [...document.querySelectorAll<HTMLElement>("#steps .step")];
+    const steps = shown
+      .map((li) => {
+        const words = (li.querySelector(".step-text")?.textContent ?? "").trim();
+        const label = `${t("lost_note_step", { n: num(Number(li.dataset.n)) })}: ${words.length > 48 ? `${words.slice(0, 47)}…` : words}`;
+        return `<option value="${esc(li.dataset.k ?? "")}">${esc(label)}</option>`;
+      })
+      .join("");
+    box.innerHTML = `<h3 class="lost-notes-title">${esc(t("lost_notes"))}</h3><p class="opt-help">${esc(t("lost_notes_help"))}</p><ul>${lost
+      .map(
+        ([k, n]) =>
+          `<li class="lost-note" data-k="${esc(k)}"><p class="lost-note-text">${esc(n.text)}</p><div class="lost-note-acts"><select class="lost-note-move" aria-label="${esc(t("lost_note_move"))}"><option value="">${esc(t("lost_note_move"))}</option>${steps}</select><button type="button" class="icon-btn lost-note-delete" aria-label="${esc(t("lost_note_delete"))}"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button></div></li>`,
+      )
+      .join("")}</ul>`;
+  }
+  $("lost-notes")?.addEventListener("change", (e) => {
+    const sel = e.target as HTMLSelectElement;
+    const from = sel.closest<HTMLElement>(".lost-note")?.dataset.k ?? "";
+    const to = sel.value;
+    const n = stepNotes[from];
+    if (!n || !to) return;
+    const had = noteText(to);
+    delete stepNotes[from];
+    setStepNote(to, had.trim() ? `${had}\n\n${n.text}` : n.text);
+    paintStepNotes();
+    toast(
+      t("lost_note_moved", {
+        n: num(Number(document.querySelector<HTMLElement>(`#steps .step[data-k="${CSS.escape(to)}"]`)?.dataset.n)),
+      }),
+    );
+  });
+  $("lost-notes")?.addEventListener("click", (e) => {
+    const btn = (e.target as Element).closest(".lost-note-delete");
+    const k = btn?.closest<HTMLElement>(".lost-note")?.dataset.k ?? "";
+    if (!btn || !stepNotes[k] || !confirm(t("lost_note_delete_confirm"))) return;
+    delete stepNotes[k];
+    saveStepNotes();
+    paintNotesToggle();
+  });
 
   // "Clear notes": the reader picks which (all, only those on steps, or only
   // the one on the recipe) and confirms. Step notes on steps the current
@@ -269,7 +331,7 @@ export function initRecipe(): void {
       const pick = d.querySelector<HTMLInputElement>("input[name=notes-clear-pick]:checked")?.value;
       if (pick === "all" || pick === "steps") {
         for (const k of Object.keys(stepNotes)) delete stepNotes[k];
-        save(keyStepNotes, undefined);
+        saveStepNotes();
         paintStepNotes();
       }
       if (pick === "all" || pick === "recipe") {
@@ -634,7 +696,7 @@ export function initRecipe(): void {
   const notes = $<HTMLTextAreaElement>("my-notes-text");
   if (notes) {
     notes.value = recipeNote();
-    if (notes.value) ($("my-notes") as HTMLDetailsElement).open = true;
+    if (notes.value || Object.keys(stepNotes).some(isLost)) ($("my-notes") as HTMLDetailsElement).open = true;
     notes.addEventListener("input", () => {
       save(keyNotes, notes.value.trim() ? notes.value : undefined);
       paintNotesToggle();

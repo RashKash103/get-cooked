@@ -1117,10 +1117,25 @@ func (cc *cctx) steps(f *File, comp *Compiled) {
 	if implicit != nil {
 		comp.Steps = append(comp.Steps, *implicit)
 	}
+	seen := map[string]bool{}
+	for _, sec := range comp.Steps {
+		for _, st := range sec.Items {
+			if st.ID == "" {
+				continue
+			}
+			if seen[st.ID] {
+				cc.errAt(st.L, "two steps have the id %q; step ids must be unique", st.ID)
+			}
+			seen[st.ID] = true
+		}
+	}
 }
 
 func (cc *cctx) step(s *Step) StepC {
-	return StepC{When: cc.when(s.When), Text: cc.template(s.Text), Note: cc.template(s.Note), Image: s.Image, L: cc.loc(s.Line, 0)}
+	if s.ID != "" && !idRe.MatchString(s.ID) {
+		cc.errAt(cc.loc(s.Line, 0), "step id %q must be lowercase letters, digits and underscores, starting with a letter", s.ID)
+	}
+	return StepC{ID: s.ID, When: cc.when(s.When), Text: cc.template(s.Text), Note: cc.template(s.Note), Image: s.Image, L: cc.loc(s.Line, 0)}
 }
 
 func (cc *cctx) known(name string) bool { return cc.symbols[name] }

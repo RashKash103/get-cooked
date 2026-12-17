@@ -75,6 +75,11 @@ Everything in `docs/design.md` is implemented, tested and committed:
   `part: true`, step sections woven in with `- include: id.section`).
 - v0.10.1 (2026-12-17): Clear notes (all, only step notes, or only the
   recipe note) in a confirming sheet; skills say when to link or include.
+- v0.11.0 (2026-12-17): step notes follow their step across recipe edits
+  (gc:sn values are now {text, src, lang}; src is the step's flattened
+  template; placeNotes in web/src/ui/stepnotes.ts re-matches by word Dice
+  ≥ 0.5, else sets the note aside under "?n" for the reader to move/delete);
+  optional step `id:` makes the key "#id" (include ids prefixed).
 - To release: tag `vX.Y.Z` and push the tag; the Release workflow does the rest.
 
 ## Ideas

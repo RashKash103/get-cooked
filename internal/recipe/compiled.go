@@ -179,6 +179,7 @@ type StepSectionC struct {
 
 // StepC is a compiled step.
 type StepC struct {
+	ID    string        `json:"id,omitempty"` // from `id:`; readers' notes follow it
 	When  *expr.Expr    `json:"when,omitempty"`
 	Text  tmpl.Template `json:"text"`
 	Note  tmpl.Template `json:"note,omitempty"`

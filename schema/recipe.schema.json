@@ -725,6 +725,11 @@
             "text"
           ],
           "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "description": "Optional. Readers' notes on this step stay with it whatever you change; without it they follow the step by its text."
+            },
             "text": {
               "$ref": "#/$defs/template"
             },

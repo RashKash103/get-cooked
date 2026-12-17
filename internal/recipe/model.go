@@ -403,6 +403,7 @@ type StepSection struct {
 
 // Step is one instruction.
 type Step struct {
+	ID      string `yaml:"id"`      // keeps readers' notes on this step however it's edited
 	Include string `yaml:"include"` // where an included recipe's steps go (its include id)
 	Text    Src    `yaml:"text"`
 	When    Src    `yaml:"when"`

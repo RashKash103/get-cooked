@@ -704,3 +704,45 @@ steps:
 		}
 	}
 }
+
+// A step's key (for readers' notes) is "#" + its id, or its position; an
+// included recipe's step ids are prefixed like everything else of it.
+func TestStepIDs(t *testing.T) {
+	base := compileExample(t, "breakfast/buttermilk-pancakes.yaml")
+	c := &recipe.Compiler{Units: base.C.Units, DB: exampleDB(t), System: "original"}
+	c.Include = func(slug string, chain []string) (*recipe.Recipe, recipe.Diags) {
+		ic := *c
+		ic.Chain = chain
+		return ic.Compile(slug+".yaml", []byte("title: Crust\nservings: 1\ningredients: [1 cup flour]\nsteps:\n  - { id: bake, text: Bake blind. }\n"))
+	}
+	r, ds := c.Compile("pie.yaml", []byte(`title: Pie
+servings: 1
+options: [{ id: chill, type: toggle, label: Chill }]
+ingredients: [{ include: crust }]
+steps:
+  - { text: Chill., when: chill }
+  - { id: fill, text: Fill. }
+  - Serve.
+  - include: crust
+`))
+	if ds.HasErrors() {
+		t.Fatal(ds)
+	}
+	var keys []string
+	for _, s := range render(t, r, State{}).Steps {
+		for _, st := range s.Items {
+			keys = append(keys, st.K)
+		}
+	}
+	if got := strings.Join(keys, " "); got != "#fill 0.2 #crust__bake" {
+		t.Errorf("keys: %s", got)
+	}
+	for _, tc := range []struct{ src, want string }{
+		{"title: X\nservings: 1\ningredients: [salt]\nsteps: [{ id: Bad-id, text: Go. }]\n", `does not match pattern`},
+		{"title: X\nservings: 1\ningredients: [salt]\nsteps: [{ id: go, text: Go. }, { section: S, steps: [{ id: go, text: Again. }] }]\n", `two steps have the id "go"`},
+	} {
+		if _, ds := c.Compile("x.yaml", []byte(tc.src)); !strings.Contains(fmt.Sprint(ds), tc.want) {
+			t.Errorf("%s\nwant %q, got %v", tc.src, tc.want, ds)
+		}
+	}
+}

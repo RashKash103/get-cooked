@@ -465,6 +465,24 @@
   .notes-clear {
     @apply mt-2;
   }
+  .lost-notes {
+    @apply mt-4 space-y-2;
+  }
+  .lost-notes-title {
+    @apply font-medium text-stone-700 dark:text-stone-200;
+  }
+  .lost-note {
+    @apply mt-2 rounded-xl border border-dashed border-stone-300 p-3 dark:border-stone-700;
+  }
+  .lost-note-text {
+    @apply whitespace-pre-wrap;
+  }
+  .lost-note-acts {
+    @apply mt-2 flex items-center justify-between gap-2;
+  }
+  .lost-note-move {
+    @apply w-0 min-w-0 flex-1 rounded-lg border border-stone-200 bg-transparent px-2 py-1.5 text-sm dark:border-stone-700 dark:bg-stone-900;
+  }
   .confirm-btns {
     @apply flex justify-end gap-2;
   }
@@ -793,6 +811,7 @@
   .ref-open,
   .step-comment-add,
   .notes-clear,
+  .lost-notes,
   .print-no-notes .step-comment,
   .print-no-notes .my-notes,
   .cook-nav,

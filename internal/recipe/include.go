@@ -342,7 +342,11 @@ func (cc *cctx) includeSteps(d *includeDraft, pick func(i int, sec StepSectionC)
 					img = abs // its folder, not this recipe's
 				}
 			}
-			sc.Items = append(sc.Items, StepC{When: rn.expr(st.When), Text: rn.tmpl(st.Text), Note: rn.tmpl(st.Note), Image: img, L: st.L})
+			id := st.ID
+			if id != "" {
+				id = d.prefix + id
+			}
+			sc.Items = append(sc.Items, StepC{ID: id, When: rn.expr(st.When), Text: rn.tmpl(st.Text), Note: rn.tmpl(st.Note), Image: img, L: st.L})
 		}
 		out = append(out, sc)
 	}
