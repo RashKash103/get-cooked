@@ -75,6 +75,22 @@ title, category folder matching existing ones; look at `recipes/`).
    stock), add `makes:` with its yield in a real unit and, when it's in the
    ingredient database, `ingredient:`. Recipes using that ingredient then
    link to it; see "Recipes that make an ingredient".
+   If the recipe contains a component the site already has as its own
+   recipe (a brown butter, a pie crust, a sauce), decide how to reuse it:
+   - **Link** (`recipe:`, or the ingredient its `makes:` names) when it's
+     made separately or ahead, like a spice blend or a stock. Follow what the
+     site's other recipes already do with that component.
+   - **Include** (`- include: <slug>`) when it's made as part of this
+     recipe: its ingredients and steps are folded in at the amount given
+     (`amount:` in its servings, or with `unit:` against its `makes:`).
+     Keep the source's quantities and method by setting its `params:` and
+     options with `with:`; if they differ in ways it can't express, write
+     the component out instead. Place its steps with `- include: <id>`, or
+     weave its step sections between this recipe's with
+     `- include: <id>.<section>`. Use `@<id>.<ingredient>` to mention its
+     ingredients. See "Including another recipe (templates)".
+   Don't create a new shared recipe (`part: true`) on your own; suggest it
+   to the user when the same component shows up in several recipes.
 7. **Notes**: storage, make-ahead or serving tips from the source, kept short.
 8. Put any text that readers see inside templates (`{if}…{end}`), not inside
    expression strings, so it can be translated.

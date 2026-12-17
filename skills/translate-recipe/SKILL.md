@@ -37,6 +37,10 @@ Empty values fall back to the original language, so partial work is safe.
      next to them. If the language puts a connector between amount and name,
      the site config handles it.
    - Translate tags and the category too (they appear in the index).
+   - A recipe that includes another (`- include: <slug>`) only has the
+     include's `title:` in its own file; the included recipe's text comes
+     from that recipe's translation file, so translate it too (`part: true`
+     recipes have no page but still need one).
    - Use natural kitchen language for the target audience, short imperative
      steps, the same tone as the original. Translate meaning, not word order.
    - Leave a value empty only if it should stay in the original language.
