@@ -218,7 +218,11 @@ type Recipe struct {
 	Source      *Source
 	Date        string
 	Draft       bool
-	C           *Compiled
+	// Part recipes have no page of their own: they're only included in others.
+	Part bool
+	// Params are the vars an including recipe can set with `with:`.
+	Params map[string]bool
+	C      *Compiled
 	// Categories used by the ingredient DB for each ingredient (by item id).
 	IngCategories map[string]string
 }

@@ -113,6 +113,9 @@ notes:
 - Recipes that make an ingredient (a spice blend, a sauce) say so with
   `makes:`; every recipe using that ingredient links to it, measured in its
   own units ("2 tsp garam masala") and opened with enough batches.
+- Write a part once (a brown butter, a pie crust) and include it in other
+  recipes at the amount they need, with parameters: its ingredients and
+  steps are folded in, scaled and converted like the rest.
 - Credit sources with your own wording ("Adapted from …"), linking to a web
   page or to a page of a PDF you keep in the site (a scanned cookbook, say),
   shown in a built-in viewer that works on phones and loads only the pages

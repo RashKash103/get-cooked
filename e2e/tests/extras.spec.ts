@@ -440,3 +440,27 @@ test("notes on steps and on the recipe stay on the device and go into exports", 
   await page.locator("h1").click();
   await expect(page.locator(".step").nth(1).locator(".step-comment-add")).toBeAttached();
 });
+
+test("an included recipe folds its ingredients and steps in, scaled", async ({ page, request }) => {
+  await page.goto("/recipes/buttermilk-pancakes/?o.topping=1");
+  const section = page.locator("#ingredients .ing-section", { hasText: "Brown butter drizzle" });
+  await expect(section).toContainText("1 stick unsalted butter");
+  await expect(page.locator("#steps")).toContainText("Keep swirling 3 min until the foam turns golden");
+  await expect(page.locator("#steps .step-title", { hasText: "Brown butter drizzle" })).toBeVisible();
+  // Its options it doesn't set are the reader's, in Customize.
+  await page.locator("#customize").click();
+  await page.locator('[data-opt="brown_butter__sage"] input').check();
+  await page.keyboard.press("Escape");
+  await expect(section).toContainText("6 sage leaves");
+  // Scaled with the pancakes.
+  await page.locator('[data-servings="1"]').click();
+  await page.locator('[data-servings="1"]').click();
+  await page.locator('[data-servings="1"]').click();
+  await page.locator('[data-servings="1"]').click();
+  await expect(section).toContainText("2 sticks unsalted butter");
+  // Without the topping it's gone; a part has no page of its own.
+  await page.evaluate(() => localStorage.clear());
+  await page.goto("/recipes/buttermilk-pancakes/");
+  await expect(page.locator("#ingredients")).not.toContainText("Brown butter");
+  expect((await request.get("/recipes/brown-butter/")).status()).toBe(404);
+});

@@ -86,6 +86,10 @@
       "type": "boolean",
       "description": "Drafts are only built with --drafts."
     },
+    "part": {
+      "type": "boolean",
+      "description": "A part has no page of its own: other recipes bring it in with `include:`. It's still validated."
+    },
     "servings": {
       "description": "Servings control. A number is shorthand for {default: N}.",
       "oneOf": [
@@ -197,6 +201,16 @@
         "$ref": "#/$defs/option"
       }
     },
+    "params": {
+      "type": "object",
+      "description": "Values a recipe that includes this one can set with `with:`. Otherwise like vars: each is an expression giving its default.",
+      "propertyNames": {
+        "$ref": "#/$defs/identifier"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/expr"
+      }
+    },
     "vars": {
       "type": "object",
       "description": "Computed variables, usable in any expression. Values are expressions.",
@@ -246,7 +260,18 @@
           "$ref": "#/$defs/ingredientSection"
         },
         "else": {
-          "$ref": "#/$defs/ingredient"
+          "if": {
+            "type": "object",
+            "required": [
+              "include"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/include"
+          },
+          "else": {
+            "$ref": "#/$defs/ingredient"
+          }
         }
       }
     },
@@ -273,7 +298,18 @@
           "$ref": "#/$defs/stepSection"
         },
         "else": {
-          "$ref": "#/$defs/step"
+          "if": {
+            "type": "object",
+            "required": [
+              "include"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/includeSteps"
+          },
+          "else": {
+            "$ref": "#/$defs/step"
+          }
         }
       }
     },
@@ -614,8 +650,66 @@
         "items": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/ingredient"
+            "if": {
+              "type": "object",
+              "required": [
+                "include"
+              ]
+            },
+            "then": {
+              "$ref": "#/$defs/include"
+            },
+            "else": {
+              "$ref": "#/$defs/ingredient"
+            }
           }
+        }
+      }
+    },
+    "include": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "include"
+      ],
+      "description": "Bring in another recipe's ingredients and steps at an amount of this one's.",
+      "properties": {
+        "include": {
+          "type": "string",
+          "description": "Slug of the recipe to bring in (often a `part: true` recipe)."
+        },
+        "id": {
+          "$ref": "#/$defs/identifier",
+          "description": "Names it here: @id.ingredient in the text and `- include: id` in steps. Default: from the slug."
+        },
+        "title": {
+          "type": "string",
+          "description": "Heading of its ingredients and steps. Default: its title."
+        },
+        "amount": {
+          "$ref": "#/$defs/expr",
+          "description": "In its servings unit, or in `unit:` measured against its `makes:`. A number scales with this recipe; a string is an expression. Default: its default servings."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Measure the amount against what it makes (e.g. tbsp)."
+        },
+        "scale": {
+          "type": "boolean",
+          "description": "Set false to keep a numeric amount fixed."
+        },
+        "with": {
+          "type": "object",
+          "description": "Set its options and params, e.g. {salted: false, toast: 4}. Values are expressions.",
+          "propertyNames": {
+            "$ref": "#/$defs/identifier"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/expr"
+          }
+        },
+        "when": {
+          "$ref": "#/$defs/when"
         }
       }
     },
@@ -646,6 +740,19 @@
           }
         }
       ]
+    },
+    "includeSteps": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "include"
+      ],
+      "properties": {
+        "include": {
+          "$ref": "#/$defs/identifier",
+          "description": "Place the steps of the include with this id here (default: before the recipe's own steps)."
+        }
+      }
     },
     "stepSection": {
       "type": "object",

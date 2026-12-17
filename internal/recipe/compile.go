@@ -34,6 +34,12 @@ type Compiler struct {
 	// Tr translates recipe text (English source → target language). It is
 	// called for every user-visible string; nil means no translation.
 	Tr func(string) string
+	// Include compiles a recipe another one includes (`include: slug`), in
+	// the same language. chain lists the recipes including it, outermost
+	// first. Nil means includes aren't available (a lone file).
+	Include func(slug string, chain []string) (*Recipe, Diags)
+	// Chain lists the recipes that include this one (see Include).
+	Chain []string
 }
 
 // CompileFile reads and compiles a recipe file.
@@ -61,6 +67,9 @@ type cctx struct {
 	overrides map[string]*units.Ing      // per-recipe ingredient overrides
 	swaps     []*swapGroup               // ingredients with substitutes
 	combos    map[string][]comboPart     // ingredient id → extra parts of its combination substitutes
+	includes  map[string]*includeDraft   // include id → the recipe it brings in
+	incOrder  []*includeDraft
+	slug      string
 }
 
 // comboPart is an extra ingredient of a combination substitute, named along
@@ -101,12 +110,12 @@ func (cc *cctx) loc(line, col int) Loc { return Loc{cc.file, line, col} }
 
 // Compile compiles recipe source. path is used for diagnostics and the slug.
 func (c *Compiler) Compile(path string, src []byte) (*Recipe, Diags) {
-	cc := &cctx{Compiler: c, file: path, db: c.DB, symbols: map[string]bool{}, ingIDs: map[string]bool{}, eqIDs: map[string]bool{}, usedDB: map[string]bool{}, optWhen: map[string]Src{}, parts: map[string]map[string]bool{}, overrides: map[string]*units.Ing{}, combos: map[string][]comboPart{}}
+	cc := &cctx{Compiler: c, file: path, db: c.DB, symbols: map[string]bool{}, ingIDs: map[string]bool{}, eqIDs: map[string]bool{}, usedDB: map[string]bool{}, optWhen: map[string]Src{}, parts: map[string]map[string]bool{}, overrides: map[string]*units.Ing{}, combos: map[string][]comboPart{}, includes: map[string]*includeDraft{}}
 	if cc.db == nil {
 		cc.db = NewDB()
 	}
 	if cc.Catalog == nil {
-		cc.Compiler = &Compiler{Units: c.Units, DB: c.DB, System: c.System, Catalog: i18n.English(), Tr: c.Tr}
+		cc.Compiler = &Compiler{Units: c.Units, DB: c.DB, System: c.System, Catalog: i18n.English(), Tr: c.Tr, Include: c.Include, Chain: c.Chain}
 	}
 	var root yaml.Node
 	if err := yaml.Unmarshal(src, &root); err != nil {
@@ -131,7 +140,7 @@ func (c *Compiler) Compile(path string, src []byte) (*Recipe, Diags) {
 		Path: path, Slug: f.Slug, Title: cc.tr(f.Title), Description: cc.tr(strings.TrimSpace(f.Description)),
 		Image: f.Image, ImageAlt: cc.tr(f.ImageAlt), Category: cc.tr(f.Category), Cuisine: cc.tr(f.Cuisine),
 		Tags: trAll(cc, f.Tags), Author: f.Author, Source: f.Source, Date: f.Date, Draft: f.Draft,
-		IngCategories: map[string]string{},
+		Part: f.Part, Params: map[string]bool{}, IngCategories: map[string]string{},
 	}
 	if f.Source != nil {
 		src := *f.Source
@@ -142,6 +151,7 @@ func (c *Compiler) Compile(path string, src []byte) (*Recipe, Diags) {
 		base := filepath.Base(path)
 		r.Slug = Slugify(strings.TrimSuffix(strings.TrimSuffix(base, filepath.Ext(base)), ".recipe"), "-")
 	}
+	cc.slug = r.Slug
 	if len(f.IngredientDB) > 0 {
 		cc.db = cc.db.Clone()
 		keys := make([]string, 0, len(f.IngredientDB))
@@ -165,7 +175,7 @@ func (c *Compiler) Compile(path string, src []byte) (*Recipe, Diags) {
 		cc.symbols[s] = true
 	}
 	cc.options(&f, comp, items)
-	vars := cc.declareVars(&f)
+	vars := cc.declareVars(&f, r)
 
 	cc.equipmentIDs(&f)
 
@@ -176,6 +186,7 @@ func (c *Compiler) Compile(path string, src []byte) (*Recipe, Diags) {
 	}
 	cc.times(&f, comp)
 	cc.equipment(&f, comp)
+	cc.includeSetup(comp)
 	cc.ingredients(comp, items, r)
 	cc.steps(&f, comp)
 	for _, n := range f.Notes {
@@ -196,6 +207,7 @@ func (c *Compiler) Compile(path string, src []byte) (*Recipe, Diags) {
 	for k := range cc.usedDB {
 		comp.Ings[k] = cc.db.Entries[k].Info
 	}
+	cc.includeRest(comp)
 	cc.makes(&f, comp, r)
 	for k, info := range cc.overrides {
 		comp.Ings[k] = info
@@ -322,6 +334,7 @@ type ingDraft struct {
 type sectionDraft struct {
 	sec   *IngSection
 	items []*ingDraft
+	inc   *includeDraft // another recipe's ingredients go here
 }
 
 func (cc *cctx) collectIngredients(f *File) []*sectionDraft {
@@ -346,7 +359,18 @@ func (cc *cctx) collectIngredients(f *File) []*sectionDraft {
 					cc.errAt(cc.loc(sub.Section.Line, 0), "ingredient sections cannot be nested")
 					continue
 				}
+				if sub.Item != nil && sub.Item.Include != "" {
+					cc.errAt(cc.loc(sub.Item.Pos, 0), "include: goes at the top level of `ingredients:`, not inside a section (it brings its own)")
+					continue
+				}
 				add(sd, sub.Item)
+			}
+			continue
+		}
+		if e.Item.Include != "" {
+			implicit = nil
+			if d := cc.include(e.Item, cc.slug); d != nil {
+				sections = append(sections, &sectionDraft{inc: d})
 			}
 			continue
 		}
@@ -754,10 +778,15 @@ type varDraft struct {
 	loc Loc
 }
 
-func (cc *cctx) declareVars(f *File) []varDraft {
+func (cc *cctx) declareVars(f *File, r *Recipe) []varDraft {
 	var out []varDraft
-	for _, kv := range orderedPairs(&f.Vars) {
+	// Params are vars a recipe that includes this one can set (`with:`).
+	params := orderedPairs(&f.Params)
+	for i, kv := range append(params, orderedPairs(&f.Vars)...) {
 		id := kv[0].Value
+		if i < len(params) {
+			r.Params[id] = true
+		}
 		l := cc.loc(kv[0].Line, kv[0].Column)
 		if cc.symbols[id] {
 			cc.errAt(l, "var %q clashes with a built-in or option of the same name", id)
@@ -900,6 +929,10 @@ func (cc *cctx) equipment(f *File, comp *Compiled) {
 
 func (cc *cctx) ingredients(comp *Compiled, sections []*sectionDraft, r *Recipe) {
 	for _, sd := range sections {
+		if sd.inc != nil {
+			cc.includeIngredients(comp, sd.inc, r)
+			continue
+		}
 		sc := IngSectionC{Items: []IngC{}}
 		if sd.sec != nil {
 			sc.Title = cc.tr(sd.sec.Section)
@@ -1050,6 +1083,32 @@ func (cc *cctx) steps(f *File, comp *Compiled) {
 			comp.Steps = append(comp.Steps, sc)
 			continue
 		}
+		if inc := e.Step.Include; inc != "" {
+			d := cc.includes[inc]
+			switch {
+			case d == nil:
+				msg := fmt.Sprintf("include: %q isn't an include in `ingredients:`", inc)
+				ids := make([]string, 0, len(cc.includes))
+				for id := range cc.includes {
+					ids = append(ids, id)
+				}
+				sort.Strings(ids)
+				if s := suggest(inc, ids); s != "" {
+					msg += fmt.Sprintf(" (did you mean %q?)", s)
+				}
+				cc.errAt(cc.loc(e.Step.Line, 0), "%s", msg)
+			case d.placed:
+				cc.errAt(cc.loc(e.Step.Line, 0), "include: the steps of %q are already placed", inc)
+			default:
+				if implicit != nil {
+					comp.Steps = append(comp.Steps, *implicit)
+					implicit = nil
+				}
+				d.placed = true
+				comp.Steps = append(comp.Steps, cc.includeSteps(d)...)
+			}
+			continue
+		}
 		if implicit == nil {
 			implicit = &StepSectionC{Items: []StepC{}}
 		}
@@ -1143,6 +1202,27 @@ func (cc *cctx) template(s Src) tmpl.Template {
 		}
 		switch seg.Kind {
 		case tmpl.KIng:
+			if d := cc.includes[seg.ID]; d != nil {
+				// @brown_butter.butter: an ingredient the include brings in.
+				if seg.Part == "" || !cc.ingIDs[d.prefix+seg.Part] {
+					var ids []string
+					for _, sec := range d.part.C.Ingredients {
+						for _, ic := range sec.Items {
+							ids = append(ids, ic.ID)
+						}
+					}
+					msg := fmt.Sprintf("@%s is an included recipe; name one of its ingredients, like @%s.%s", seg.ID, seg.ID, first(ids))
+					if seg.Part != "" {
+						msg = fmt.Sprintf("@%s.%s: %q has no ingredient %q", seg.ID, seg.Part, d.it.Include, seg.Part)
+						if s := suggest(seg.Part, ids); s != "" {
+							msg += fmt.Sprintf(" (did you mean @%s.%s?)", seg.ID, s)
+						}
+					}
+					cc.errAt(at, "%s", msg)
+					return nil
+				}
+				seg.ID, seg.Part = d.prefix+seg.Part, ""
+			}
 			if seg.Part != "" && cc.ingIDs[seg.ID] && !cc.parts[seg.ID][seg.Part] {
 				msg := fmt.Sprintf("@%s.%s: ingredient %q has no split named %q", seg.ID, seg.Part, seg.ID, seg.Part)
 				if sg := suggest(seg.Part, keys(cc.parts[seg.ID])); sg != "" {
@@ -1248,6 +1328,13 @@ func (cc *cctx) pickOf(id string) string {
 		}
 	}
 	return ""
+}
+
+func first(list []string) string {
+	if len(list) == 0 {
+		return "ingredient"
+	}
+	return list[0]
 }
 
 func keys(m map[string]bool) []string {

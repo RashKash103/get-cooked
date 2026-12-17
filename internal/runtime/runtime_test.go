@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -48,6 +49,16 @@ func compileExample(t *testing.T, rel string) *recipe.Recipe {
 		}
 		c := &recipe.Compiler{Units: tb, DB: db, System: cfg.Units.DefaultSystem}
 		files, _ := filepath.Glob(filepath.Join(exampleSite, "recipes", "*", "*.yaml"))
+		c.Include = func(slug string, chain []string) (*recipe.Recipe, recipe.Diags) {
+			for _, f := range files {
+				if strings.TrimSuffix(filepath.Base(f), ".yaml") == slug {
+					ic := *c
+					ic.Chain = chain
+					return ic.CompileFile(f)
+				}
+			}
+			return nil, nil
+		}
 		examples = map[string]*recipe.Recipe{}
 		var all []*recipe.Recipe
 		for _, f := range files {
@@ -556,5 +567,107 @@ steps: [Add @a and @b.]
 	ds := recipe.Link([]*recipe.Recipe{spice, plain, bad})
 	if len(ds) != 2 || !strings.Contains(ds[0].Msg, "doesn't say what it makes") || !strings.Contains(ds[1].Msg, "can't be converted") {
 		t.Errorf("diags: %v", ds)
+	}
+}
+
+func TestInclude(t *testing.T) {
+	base := compileExample(t, "breakfast/buttermilk-pancakes.yaml")
+	srcs := map[string]string{
+		"brown-butter": `title: Brown Butter
+servings: { default: 1, unit: batch, plural: batches }
+makes: { amount: 6, unit: tbsp, name: brown butter }
+params: { toast: 4 }
+options:
+  - { id: sage, type: toggle, label: Add sage }
+  - { id: salted, type: toggle, label: Salted, default: true }
+vars: { long: "toast * 2" }
+ingredients:
+  - { id: butter, ingredient: butter, amount: 8, unit: tbsp }
+  - { id: sage_leaves, name: sage leaves, amount: "servings * 6", when: sage }
+  - { id: salt, ingredient: kosher-salt, amount: 1, unit: pinch, when: salted }
+steps:
+  - Melt @butter and swirl ~{toast} (or {long} min){if sage} with @sage_leaves{end}.
+`,
+		"a": "title: A\nservings: 1\ningredients: [{ include: b }]\nsteps: [Go.]\n",
+		"b": "title: B\nservings: 1\ningredients: [{ include: a }]\nsteps: [Go.]\n",
+	}
+	c := &recipe.Compiler{Units: base.C.Units, DB: exampleDB(t), System: "original"}
+	c.Include = func(slug string, chain []string) (*recipe.Recipe, recipe.Diags) {
+		src, ok := srcs[slug]
+		if !ok {
+			return nil, nil
+		}
+		ic := *c
+		ic.Chain = chain
+		return ic.Compile(slug+".yaml", []byte(src))
+	}
+	compile := func(src string) (*recipe.Recipe, recipe.Diags) {
+		return c.Compile("caller.yaml", []byte(src))
+	}
+
+	r, ds := compile(`title: Pancakes
+servings: { default: 4, max: 20 }
+ingredients:
+  - 2 cups flour
+  - { include: brown-butter, amount: 3, unit: tbsp, with: { toast: 3, salted: false }, title: For the top }
+steps:
+  - Mix @flour.
+  - include: brown_butter
+  - Drizzle with the brown butter, @brown_butter.butter{-} and all.
+`)
+	if ds.HasErrors() {
+		t.Fatal(ds)
+	}
+	m := render(t, r, State{})
+	if len(m.Ingredients) != 2 || m.Ingredients[1].Title != "For the top" {
+		t.Fatalf("sections: %+v", m.Ingredients)
+	}
+	// 3 tbsp of the 6 it makes: half a batch, so half of 8 tbsp butter. Not
+	// salted (set with with:), no sage (the reader's option, off).
+	got := []string{}
+	for _, it := range m.Ingredients[1].Items {
+		got = append(got, it.Q.String()+" "+it.Name)
+	}
+	if strings.Join(got, "; ") != "½ stick unsalted butter" {
+		t.Errorf("included ingredients: %v", got)
+	}
+	steps := stepText(m)
+	for _, want := range []string{"Mix 2 cups flour.", "Melt ½ stick unsalted butter and swirl 3 min (or 6 min).", "Drizzle with the brown butter, unsalted butter and all."} {
+		if !strings.Contains(steps, want) {
+			t.Errorf("steps missing %q:\n%s", want, steps)
+		}
+	}
+	if m.Steps[1].Title != "For the top" {
+		t.Errorf("included steps' heading: %q", m.Steps[1].Title)
+	}
+	// Its options it doesn't set are the reader's; servings scale it.
+	m = render(t, r, State{Servings: 8, Options: map[string]any{"brown_butter__sage": true}})
+	got = got[:0]
+	for _, it := range m.Ingredients[1].Items {
+		got = append(got, it.Q.String()+" "+it.Name)
+	}
+	if strings.Join(got, "; ") != "1 stick unsalted butter; 6 sage leaves" {
+		t.Errorf("8 servings with sage: %v", got)
+	}
+
+	// Mistakes are reported where they're made.
+	for _, tc := range []struct{ src, want string }{
+		{"title: X\nservings: 1\ningredients: [{ include: nope }]\nsteps: [Go.]\n", `recipe "nope" not found`},
+		{"title: X\nservings: 1\ningredients: [{ include: a }]\nsteps: [Go.]\n", "in a loop: caller → a → b → a"},
+		{"title: X\nservings: 1\ningredients: [{ include: brown-butter, with: { tost: 1 } }]\nsteps: [Go.]\n", `no option or param "tost" (did you mean "toast"?)`},
+		{"title: X\nservings: 1\ningredients: [{ include: brown-butter }]\nsteps: [Use @brown_butter.]\n", "name one of its ingredients, like @brown_butter.butter"},
+		{"title: X\nservings: 1\ningredients: [{ include: brown-butter }]\nsteps: [Use @brown_butter.buter.]\n", "did you mean @brown_butter.butter?"},
+		{"title: X\nservings: 1\ningredients: [{ include: brown-butter }]\nsteps: [{ include: brown_buter }]\n", `"brown_buter" isn't an include`},
+		{"title: X\nservings: 1\ningredients: [{ include: a, unit: tbsp, amount: 1 }]\nsteps: [Go.]\n", ""},
+		{"title: X\nservings: 1\ningredients: [{ include: brown-butter, amount: 1, unit: clove }]\nsteps: [Go.]\n", "can't be converted"},
+		{"title: X\nservings: 1\ningredients: [{ section: S, items: [{ include: brown-butter }] }]\nsteps: [Go.]\n", "top level"},
+	} {
+		_, ds := compile(tc.src)
+		if tc.want == "" {
+			continue // a has errors of its own (the loop); covered above
+		}
+		if !strings.Contains(fmt.Sprint(ds), tc.want) {
+			t.Errorf("%s\nwant %q, got %v", tc.src, tc.want, ds)
+		}
 	}
 }

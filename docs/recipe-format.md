@@ -29,17 +29,19 @@ author: Sam
 source: { name: Grandma, url: https://example.com, credit: "Adapted from {source}" }
 date: 2026-10-02                        # newest first on the index
 draft: false                            # drafts build only with --drafts
+part: false                             # true: no page, only included in others
 
 servings: { default: 4, min: 1, max: 12, step: 1, unit: serving, plural: servings }
 # or simply: servings: 4
 makes: { amount: "1/2", unit: cup }     # what it makes, for recipes that use it (optional)
 
 options: [...]      # reader choices (toggles, choices, numbers)
+params: {...}       # values a recipe including this one can set (optional)
 vars: {...}         # computed values
 scaling: "..."      # override the scale factor (optional)
 times: {...}        # minutes; numbers or expressions
 equipment: [...]
-ingredients: [...]  # required
+ingredients: [...]  # required; `- include: other-recipe` brings one in
 steps: [...]        # required
 notes: [...]
 ingredient_db: {...} # recipe-local ingredient database entries (optional)
@@ -268,6 +270,71 @@ any ingredient, and a link to the recipe opened with enough batches:
 - The recipe's page shows "Makes ½ cup", scaled with its servings.
 - If the unit can't be converted (teaspoons to grams with no density, say),
   validation says so: add a `density:` to `makes:` or the database entry.
+
+### Including another recipe (templates)
+
+A recipe can bring in another recipe's ingredients and steps (a brown
+butter, a pie crust, a spice rub) at an amount of its own. The other recipe
+is defined in one place; every recipe that includes it gets its own copy,
+scaled and set up the way it asks:
+
+```yaml
+# basics/brown-butter.yaml
+title: Brown Butter
+part: true                     # no page of its own (optional)
+servings: { default: 1, unit: batch, plural: batches }
+makes: { amount: 6, unit: tbsp, name: brown butter }
+params:
+  toast: 4                     # minutes; an including recipe can change it
+options:
+  - { id: sage, type: toggle, label: Crisp sage leaves in the brown butter }
+ingredients:
+  - { id: butter, ingredient: butter, amount: 8, unit: tbsp }
+  - { id: sage_leaves, name: sage leaves, amount: 6, when: sage }
+steps:
+  - Melt @butter and swirl ~{toast} until nutty{if sage}, adding @sage_leaves{-} at the end{end}.
+```
+
+```yaml
+# pancakes.yaml
+ingredients:
+  - 2 cups flour
+  - include: brown-butter
+    id: brown_butter           # default: from the slug
+    title: Brown butter drizzle  # heading of its ingredients and steps (default: its title)
+    amount: 6                  # in its servings unit, or in `unit:`…
+    unit: tbsp                 # …measured against its `makes:`
+    with: { toast: 3 }         # set its params and options (expressions)
+    when: topping              # include it only sometimes (optional)
+steps:
+  - Mix @flour.
+  - include: brown_butter      # where its steps go (default: before your own)
+  - Drizzle @brown_butter.butter{-} over the top.   # its ingredients: @id.ingredient
+```
+
+- The amount works like an ingredient's: a number scales with this recipe
+  (`scale: false` keeps it fixed), a string is an expression, and no amount
+  means its default servings. With `unit:`, the amount is measured against
+  what it makes, converting units (add a density to its `makes:` to measure
+  a volume by weight).
+- Inside it, `servings` and `scale` follow that amount, so its amounts,
+  expressions, timers and text all scale with it.
+- **Params** are its function arguments: vars with a default that `with:`
+  can replace. `with:` can also set its options; the options it doesn't set
+  appear in this recipe's Customize (only while it's included). Its own vars
+  are computed as usual.
+- Its ingredients, swaps and conversions work as if they were written here,
+  and the shopping list merges them with the same ingredients from elsewhere.
+  Its equipment joins the list (once, when the same piece is already there),
+  and its notes join this recipe's.
+- Its ids get the include's id in front (`brown_butter__butter`), so they
+  never clash; that's also the name to use for its options in links and
+  `--set` (`--set brown_butter__sage=true`).
+- A recipe with `part: true` has no page, isn't on the index and can't be
+  linked to with `recipe:`; it's still validated. Without it, the recipe has
+  its own page too. Includes can include others; a loop is an error.
+- Translations: its text comes from its own translation file; the `title:`
+  you give the include is translated with this recipe.
 
 ## Source
 

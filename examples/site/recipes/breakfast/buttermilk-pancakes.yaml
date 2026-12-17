@@ -22,6 +22,9 @@ options:
   - id: blueberries
     type: toggle
     label: Add blueberries
+  - id: topping
+    type: toggle
+    label: Brown butter to drizzle
 
 vars:
   pancakes: round(servings * 3)
@@ -47,6 +50,14 @@ ingredients:
     when: blueberries
     items:
       - { id: berries, ingredient: blueberries, amount: 1, unit: cup }
+  # Another recipe's ingredients and steps, at 6 tbsp of what it makes for 4
+  # servings (scaled with them). Its own steps go where `- include:` says.
+  - include: brown-butter
+    title: Brown butter drizzle
+    amount: 6
+    unit: tbsp
+    when: topping
+    with: { toast: 3 }
 
 steps:
   - when: no_buttermilk
@@ -58,6 +69,11 @@ steps:
     Heat a buttered griddle over medium heat. Pour scant ⅓-cup portions{if blueberries} and scatter
     a few @berries{-} on each{end}. Cook until bubbles cover the surface, ~{2, 3}, flip and cook ~{1.5} more.
   - "Keep warm in a {200 | temp} oven while you cook the rest. Makes about {pancakes} pancakes."
+  - include: brown_butter
+  - section: To serve
+    when: topping
+    steps:
+      - Drizzle the warm brown butter over the stacks.
 
 notes:
   - kind: warning

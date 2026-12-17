@@ -38,6 +38,11 @@ type Lang struct {
 	Catalog *i18n.Catalog
 	Units   *units.Table
 	Recipes []*recipe.Recipe
+	// Parts are recipes with `part: true`: validated, and included in
+	// others, but without a page.
+	Parts []*recipe.Recipe
+	// Include compiles a recipe for another one to include, in this language.
+	Include func(slug string, chain []string) (*recipe.Recipe, recipe.Diags)
 	// Translated reports which recipe slugs have a translation file
 	// (always true for the source language).
 	Translated map[string]bool
@@ -186,6 +191,28 @@ func (s *Site) loadLang(l *Lang, files []string, root string, source bool, opts 
 		diags recipe.Diags
 		rec   *i18n.Recorder
 	}
+	system := cfg.Units.DefaultSystem
+	if l.Catalog.System != "" {
+		system = l.Catalog.System
+	}
+	// Recipes another one includes are compiled again for it, in this
+	// language (each include gets its own copy; a loop is caught by chain).
+	paths := slugPaths(files)
+	var include func(slug string, chain []string) (*recipe.Recipe, recipe.Diags)
+	include = func(slug string, chain []string) (*recipe.Recipe, recipe.Diags) {
+		p, ok := paths[slug]
+		if !ok {
+			return nil, nil
+		}
+		var tr *i18n.RecipeTranslation
+		if !source {
+			tr, _ = i18n.LoadRecipeTranslation(i18n.TranslationPath(p, l.Code), l.Code)
+		}
+		rec := i18n.NewRecorder(tr)
+		comp := &recipe.Compiler{Units: l.Units, DB: s.DB, System: system, Catalog: l.Catalog, Tr: rec.Tr, Include: include, Chain: chain}
+		return comp.CompileFile(p)
+	}
+	l.Include = include
 	results := make([]result, len(files))
 	parallel(len(files), func(i int) {
 		f := files[i]
@@ -199,11 +226,7 @@ func (s *Site) loadLang(l *Lang, files []string, root string, source bool, opts 
 			tr = t
 		}
 		rec := i18n.NewRecorder(tr)
-		system := cfg.Units.DefaultSystem
-		if l.Catalog.System != "" {
-			system = l.Catalog.System
-		}
-		comp := &recipe.Compiler{Units: l.Units, DB: s.DB, System: system, Catalog: l.Catalog, Tr: rec.Tr}
+		comp := &recipe.Compiler{Units: l.Units, DB: s.DB, System: system, Catalog: l.Catalog, Tr: rec.Tr, Include: include}
 		r, cds := comp.CompileFile(f)
 		if tr != nil {
 			// Errors in a translation point at the translation file.
@@ -311,6 +334,10 @@ func (s *Site) loadLang(l *Lang, files []string, root string, source bool, opts 
 		if checks[i].HasErrors() || broken[r.Path] || r.Draft && !opts.Drafts {
 			continue
 		}
+		if r.Part {
+			l.Parts = append(l.Parts, r)
+			continue
+		}
 		l.Recipes = append(l.Recipes, r)
 	}
 	sort.SliceStable(l.Recipes, func(i, j int) bool {
@@ -321,6 +348,27 @@ func (s *Site) loadLang(l *Lang, files []string, root string, source bool, opts 
 		return strings.ToLower(a.Title) < strings.ToLower(b.Title)
 	})
 	return diags
+}
+
+// slugPaths maps each recipe's slug (its `slug:`, or its file name) to its file.
+func slugPaths(files []string) map[string]string {
+	out := map[string]string{}
+	for _, f := range files {
+		var head struct {
+			Slug string `yaml:"slug"`
+		}
+		if b, err := os.ReadFile(f); err == nil {
+			_ = yaml.Unmarshal(b, &head)
+		}
+		if head.Slug == "" {
+			base := filepath.Base(f)
+			head.Slug = recipe.Slugify(strings.TrimSuffix(strings.TrimSuffix(base, filepath.Ext(base)), ".recipe"), "-")
+		}
+		if _, dup := out[head.Slug]; !dup {
+			out[head.Slug] = f
+		}
+	}
+	return out
 }
 
 func trunc(s string) string {

@@ -91,9 +91,11 @@ type File struct {
 	Source       *Source           `yaml:"source"`
 	Date         string            `yaml:"date"`
 	Draft        bool              `yaml:"draft"`
+	Part         bool              `yaml:"part"`
 	Servings     Servings          `yaml:"servings"`
 	Scaling      Src               `yaml:"scaling"`
 	Options      []Option          `yaml:"options"`
+	Params       yaml.Node         `yaml:"params"`
 	Vars         yaml.Node         `yaml:"vars"`
 	Times        yaml.Node         `yaml:"times"`
 	Equipment    []Equipment       `yaml:"equipment"`
@@ -303,6 +305,8 @@ type IngItem struct {
 	Category  string             `yaml:"category"`
 	Ladder    []LadderStep       `yaml:"ladder"`
 	Recipe    string             `yaml:"recipe"`
+	Include   string             `yaml:"include"` // another recipe whose ingredients and steps go here
+	Title     string             `yaml:"title"`   // include: the heading of its ingredients and steps
 	Split     yaml.Node          `yaml:"split"`
 	With      yaml.Node          `yaml:"with"`
 	// Substitutes the reader can swap in ("or use…"). Each one shares this
@@ -398,11 +402,12 @@ type StepSection struct {
 
 // Step is one instruction.
 type Step struct {
-	Text  Src    `yaml:"text"`
-	When  Src    `yaml:"when"`
-	Note  Src    `yaml:"note"`
-	Image string `yaml:"image"`
-	Line  int    `yaml:"-"`
+	Include string `yaml:"include"` // where an included recipe's steps go (its include id)
+	Text    Src    `yaml:"text"`
+	When    Src    `yaml:"when"`
+	Note    Src    `yaml:"note"`
+	Image   string `yaml:"image"`
+	Line    int    `yaml:"-"`
 }
 
 // UnmarshalYAML accepts plain text, a section, or a step mapping.

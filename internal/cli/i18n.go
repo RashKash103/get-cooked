@@ -154,14 +154,14 @@ func i18nExtractCmd() *cobra.Command {
 			src := s.Langs[0]
 			out := cmd.OutOrStdout()
 			n := 0
-			for _, r := range src.Recipes {
+			for _, r := range append(append([]*recipe.Recipe(nil), src.Recipes...), src.Parts...) {
 				abs, _ := filepath.Abs(r.Path)
 				if len(targets) > 0 && !targets[abs] {
 					continue
 				}
 				// Recompile with a recorder to collect the source strings in order.
 				rec := i18n.NewRecorder(nil)
-				comp := &recipe.Compiler{Units: src.Units, DB: s.DB, System: cfg.Units.DefaultSystem, Catalog: src.Catalog, Tr: rec.Tr}
+				comp := &recipe.Compiler{Units: src.Units, DB: s.DB, System: cfg.Units.DefaultSystem, Catalog: src.Catalog, Tr: rec.Tr, Include: src.Include}
 				if _, ds := comp.CompileFile(r.Path); ds.HasErrors() {
 					printDiags(cmd.ErrOrStderr(), ds, "text")
 					return exitError{}

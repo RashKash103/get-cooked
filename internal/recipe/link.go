@@ -24,7 +24,7 @@ func Link(recipes []*Recipe) Diags {
 	makers := map[string]*Recipe{}
 	for _, slug := range slugs {
 		r := bySlug[slug]
-		if m := r.C.Makes; m != nil && m.Base != "" {
+		if m := r.C.Makes; m != nil && m.Base != "" && !r.Part {
 			if other, ok := makers[m.Base]; ok {
 				diags = append(diags, Diag{File: r.Path, Warn: true, Msg: fmt.Sprintf("%q is also made by %q; ingredients link to %q", m.Base, other.Slug, other.Slug)})
 				continue
@@ -65,6 +65,10 @@ func Link(recipes []*Recipe) Diags {
 				}
 				if t == r {
 					diags = append(diags, ic.L.Diag("a recipe cannot reference itself"))
+					continue
+				}
+				if t.Part {
+					diags = append(diags, ic.L.Diag("recipe %q is a part (`part: true`) with no page to link to; bring it in with `include: %s` instead", t.Slug, t.Slug))
 					continue
 				}
 				s := t.C.Servings

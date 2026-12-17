@@ -303,6 +303,24 @@ func (b *builder) lang(l *Lang) error {
 			}
 			im.Src, im.SrcSet = pageURL+img.src, prefixSrcSet(pageURL, img.srcset)
 		}
+		// Step images sit next to the page (an included recipe's come from
+		// its own folder, by absolute path).
+		for si := range r.C.Steps {
+			for ii := range r.C.Steps[si].Items {
+				st := &r.C.Steps[si].Items[ii]
+				if st.Image == "" || isRemote(st.Image) {
+					continue
+				}
+				from := st.Image
+				if !filepath.IsAbs(from) {
+					from = filepath.Join(filepath.Dir(r.Path), from)
+				}
+				if err := copyFile(from, filepath.Join(dir, filepath.Base(st.Image))); err != nil {
+					return fmt.Errorf("%s: step image: %w", r.Path, err)
+				}
+				st.Image = filepath.Base(st.Image)
+			}
+		}
 		m, err := runtime.Render(r.C, runtime.State{})
 		if err != nil {
 			return fmt.Errorf("%s: %w", r.Path, err)
@@ -342,15 +360,6 @@ func (b *builder) lang(l *Lang) error {
 				v.SrcSet = prefixSrcSet(pageURL, img.srcset)
 			} else {
 				v.Image = img.src
-			}
-		}
-		for _, sec := range r.C.Steps {
-			for _, st := range sec.Items {
-				if st.Image != "" && !isRemote(st.Image) {
-					if err := copyFile(filepath.Join(filepath.Dir(r.Path), st.Image), filepath.Join(dir, filepath.Base(st.Image))); err != nil {
-						return fmt.Errorf("%s: step image: %w", r.Path, err)
-					}
-				}
 			}
 		}
 		v.DefaultImage, v.DefaultSrcSet, v.DefaultAlt = v.Image, v.SrcSet, v.ImageAlt

@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../../schema/recipe.schema.json
+# A part: no page of its own. Other recipes bring it in with `include:` at the
+# amount they need, and it scales, converts and lands on the shopping list
+# like the rest of their ingredients. (Drop `part: true` to also give it a page.)
+title: Brown Butter
+description: Nutty, toasty butter to drizzle or bake with.
+part: true
+
+servings: { default: 1, min: 1, max: 8, unit: batch, plural: batches }
+makes: { amount: 6, unit: tbsp, name: brown butter }
+
+# Params are like vars, but a recipe that includes this one can set them:
+# `with: { toast: 3 }`. Its options work the same way; the ones it doesn't
+# set show up in that recipe's Customize.
+params:
+  toast: 4 # minutes of swirling once the butter foams
+
+options:
+  - id: sage
+    type: toggle
+    label: Crisp sage leaves in the brown butter
+
+equipment:
+  - light-colored skillet
+
+ingredients:
+  - { id: butter, ingredient: butter, amount: 8, unit: tbsp }
+  - { id: sage_leaves, name: sage leaves, amount: 6, when: sage }
+  - { id: salt, ingredient: kosher-salt, amount: 1, unit: pinch }
+
+steps:
+  - Melt @butter in a &light_colored_skillet over medium heat, swirling.
+  - Keep swirling ~{toast} until the foam turns golden and the solids smell nutty{if sage}; add @sage_leaves{-} for the last minute{end}.
+  - Pour into a heatproof bowl right away (it keeps cooking in the pan) and stir in @salt.
+
+notes:
+  - kind: tip
+    text: Watch the pan closely. Brown butter turns burnt in seconds.
