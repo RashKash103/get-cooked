@@ -190,7 +190,7 @@ export interface Model {
   times: { id: string; label: string; minutes: number; text: string }[];
   equipment: { id: string; name: string; note: string }[];
   ingredients: { title: string; items: IngM[] }[];
-  steps: { title: string; items: { n: number; segs: Seg[]; note: string; image: string }[] }[];
+  steps: { title: string; items: { n: number; k: string; segs: Seg[]; note: string; image: string }[] }[];
   notes: { kind: string; text: string }[];
   image: { src: string; srcset: string; alt: string } | null;
   makes: Qty | null;

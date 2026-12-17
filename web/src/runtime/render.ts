@@ -376,17 +376,17 @@ export function render(c: Compiled, st: State): Model {
     if (items.length > 0) m.ingredients.push({ title: ps.title, items });
   }
   let n = 0;
-  for (const s of c.steps) {
+  for (const [si, s] of c.steps.entries()) {
     if (!r.cond(s.when)) continue;
     const items: Model["steps"][number]["items"] = [];
-    for (const st of s.items) {
+    for (const [ii, st] of s.items.entries()) {
       if (!r.cond(st.when)) continue;
       n++;
       r.step = n;
       const segs = r.segs(st.text);
       r.step = 0;
       const note = r.flat(st.note);
-      items.push({ n, segs: merge(segs), note, image: st.image ?? "" });
+      items.push({ n, k: `${si}.${ii}`, segs: merge(segs), note, image: st.image ?? "" });
     }
     if (items.length > 0) m.steps.push({ title: s.title ?? "", items });
   }

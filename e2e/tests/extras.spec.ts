@@ -395,3 +395,48 @@ test("servings opened from a link don't replace the recipe's own setting", async
   await page.goto("/recipes/cinnamon-sugar/");
   await expect(page.locator("#yield")).toHaveText("2 batches");
 });
+
+test("notes on steps and on the recipe stay on the device and go into exports", async ({ page }) => {
+  await page.goto("/recipes/french-toast/");
+  const step = page.locator(".step").nth(1);
+  await step.locator(".step-comment-add").click();
+  await page.keyboard.type("Used brioche.");
+  await page.locator("h1").click();
+  await expect(step.locator(".step-comment-text")).toContainText("Used brioche.");
+  // Writing a note doesn't mark the step done.
+  await expect(step).not.toHaveClass(/done/);
+  await page.locator("#my-notes summary").click();
+  await page.locator("#my-notes-text").fill("Double it next time.");
+
+  // Kept across visits, and on the same step when servings change.
+  await page.reload();
+  await page.locator('[data-servings="1"]').click();
+  await expect(page.locator(".step").nth(1).locator(".step-comment-text")).toContainText("Used brioche.");
+
+  const markdown = async () => {
+    await page.locator("#export-menu summary").click();
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.locator('[data-export="md"]').click()]);
+    const chunks: Buffer[] = [];
+    for await (const c of await dl.createReadStream()) chunks.push(c as Buffer);
+    return Buffer.concat(chunks).toString("utf8");
+  };
+  const md = await markdown();
+  expect(md).toContain(
+    "ground cinnamon and ⅛ tsp kosher salt in a shallow dish.\n\n   > **Your note:** Used brioche.\n",
+  );
+  expect(md).toContain("## Your notes\n\nDouble it next time.\n");
+
+  // They can be left out.
+  await page.locator("#export-menu summary").click();
+  await page.locator("#export-notes").uncheck();
+  await page.locator("#export-menu summary").click();
+  const plain = await markdown();
+  expect(plain).not.toContain("Your note");
+
+  // Cleared notes are gone, and the step offers to add one again.
+  await page.locator(".step").nth(1).locator(".step-comment-text").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+  await page.locator("h1").click();
+  await expect(page.locator(".step").nth(1).locator(".step-comment-add")).toBeAttached();
+});

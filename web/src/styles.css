@@ -422,6 +422,37 @@
   .menu-items button {
     @apply flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm hover:bg-stone-100 dark:hover:bg-stone-800;
   }
+  .menu-check {
+    @apply mt-1 flex cursor-pointer items-center gap-2 border-t border-stone-200 px-3 pt-2.5 pb-1.5 text-sm text-stone-600 dark:border-stone-800 dark:text-stone-300;
+  }
+  .menu-check input {
+    @apply size-4 accent-accent;
+  }
+  /* The reader's own note on a step (kept on this device). */
+  .step-comment {
+    @apply mt-2;
+  }
+  .step-comment-add {
+    @apply inline-flex items-center gap-1 rounded-full py-0.5 text-xs text-stone-500 transition hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200;
+  }
+  @media (hover: hover) {
+    .step:not(:hover, :focus-within) .step-comment-add {
+      @apply opacity-0;
+    }
+  }
+  .step-comment-add .icon,
+  .step-comment-text .icon {
+    @apply size-3.5 shrink-0;
+  }
+  .step-comment-text {
+    @apply flex w-full items-start gap-2 rounded-xl border-l-4 border-amber-300 bg-amber-50 px-3 py-2 text-left text-sm whitespace-pre-line text-stone-700 dark:border-amber-500/60 dark:bg-amber-950/30 dark:text-stone-200;
+  }
+  .step-comment-text .icon {
+    @apply mt-0.5 text-amber-600 dark:text-amber-400;
+  }
+  .step-comment-input {
+    @apply w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-900;
+  }
   .my-notes {
     @apply mt-6 rounded-2xl border border-stone-200 px-4 py-3 text-sm dark:border-stone-800;
   }
@@ -747,11 +778,13 @@
   .ing-check,
   .save-btn,
   .my-notes:not([open]),
-  .my-notes summary,
   .untranslated,
   .tags,
   .swap-btn,
   .ref-open,
+  .step-comment-add,
+  .print-no-notes .step-comment,
+  .print-no-notes .my-notes,
   .cook-nav,
   .sheet {
     display: none !important;
@@ -918,7 +951,16 @@
   .my-notes {
     border: 1px dashed #999;
   }
+  .my-notes summary {
+    list-style: none;
+    font-weight: 600;
+    color: black !important;
+  }
+  .my-notes summary::-webkit-details-marker {
+    display: none;
+  }
   .my-notes textarea {
+    field-sizing: content;
     border: 0;
     padding: 0;
     resize: none;

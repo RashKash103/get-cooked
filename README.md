@@ -117,12 +117,15 @@ notes:
   page or to a page of a PDF you keep in the site (a scanned cookbook, say),
   shown in a built-in viewer that works on phones and loads only the pages
   you look at.
+- Your own notes, on the whole recipe or on any step, kept on the device.
 - Export the recipe exactly as configured: print or save as PDF (a clean
-  cookbook-style layout), download Markdown, or copy as text.
+  cookbook-style layout), download Markdown, or copy as text. Your notes go
+  along, each under its step or at the end for the whole recipe, unless you
+  untick **Include your notes**.
 - Tap any amount to see it in other units (US and metric, by volume and by
   weight when the density is known) or to scale the recipe to what you have
   ("I have 3 eggs").
-- Saved recipes (♥) with an index filter, and private per-recipe notes.
+- Saved recipes (♥) with an index filter.
 - Instant search, category filters, shareable links that keep servings and
   options, schema.org structured data, sitemaps, Atom feed and responsive
   images.

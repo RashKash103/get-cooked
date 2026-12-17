@@ -151,6 +151,11 @@ ui:
   saved: Saved
   my_notes: Your notes
   my_notes_placeholder: Notes for next time (kept on this device)
+  step_note: Your note
+  step_note_add: Add a note
+  step_note_edit: Edit your note on step {n}
+  step_note_placeholder: A note for this step (kept on this device)
+  export_notes: Include your notes
   prev_step: Previous step
   next_step: Next step
   step_of: "Step {n} of {total}"

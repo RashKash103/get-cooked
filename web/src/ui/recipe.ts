@@ -12,7 +12,7 @@ import {
   renderTimes,
 } from "./blocks";
 import { conversions } from "./convert";
-import { download, type Meta, summary, toMarkdown } from "./export";
+import { download, type Meta, type ReaderNotes, summary, toMarkdown } from "./export";
 import { asciiDigits, num, t } from "./i18n";
 import { addRecipe, inList, itemsFrom } from "./list";
 import { openSheet } from "./sheet";
@@ -52,6 +52,8 @@ export function initRecipe(): void {
   const keyState = `gc:r:${data.slug}`;
   const keyChecked = `gc:c:${data.slug}`;
   const keyDone = `gc:d:${data.slug}`;
+  const keyNotes = `gc:n:${data.slug}`; // the reader's note on the whole recipe
+  const keyStepNotes = `gc:sn:${data.slug}`; // their notes on steps, by step key
 
   const defaults = (): State => ({
     servings: c.servings.default,
@@ -142,6 +144,7 @@ export function initRecipe(): void {
     const pe = $("print-equip");
     if (pe) pe.hidden = m.equipment.length === 0;
     set("steps", fr(renderSteps(m, base)));
+    paintStepNotes();
     set("warnings", fr(renderNotes(m, true)));
     set("tips", fr(renderNotes(m, false)));
     paintImage(m);
@@ -161,6 +164,80 @@ export function initRecipe(): void {
     }
     if (persist) save(keyState, isDefault() ? undefined : { servings: state.servings, options: state.options });
     syncURL();
+  }
+
+  // The reader's notes on steps, kept on this device. Each step shows its
+  // note, or a quiet "Add a note" button; either opens an editor in place.
+  const stepNotes = load<Record<string, string>>(keyStepNotes, {});
+  const pencil = `<svg class="icon" aria-hidden="true"><use href="#i-pencil"></use></svg>`;
+
+  function stepNoteHTML(li: HTMLElement): string {
+    const text = stepNotes[li.dataset.k ?? ""] ?? "";
+    if (!text) return `<button type="button" class="step-comment-add">${pencil}${esc(t("step_note_add"))}</button>`;
+    const label = t("step_note_edit", { n: num(Number(li.dataset.n)) });
+    return `<button type="button" class="step-comment-text" aria-label="${esc(label)}">${pencil}<span><span class="sr-only">${esc(t("step_note"))}: </span>${esc(text)}</span></button>`;
+  }
+
+  function paintStepNotes(): void {
+    for (const li of document.querySelectorAll<HTMLElement>("#steps .step")) {
+      const body = li.querySelector(".step-body");
+      if (!body) continue;
+      let box = body.querySelector<HTMLElement>(".step-comment");
+      if (!box) {
+        box = document.createElement("div");
+        box.className = "step-comment";
+        body.append(box);
+      }
+      box.innerHTML = stepNoteHTML(li);
+    }
+    paintNotesToggle();
+  }
+
+  function editStepNote(li: HTMLElement): void {
+    const box = li.querySelector<HTMLElement>(".step-comment");
+    const k = li.dataset.k ?? "";
+    if (!box || !k) return;
+    const area = document.createElement("textarea");
+    area.className = "step-comment-input";
+    area.rows = 2;
+    area.placeholder = t("step_note_placeholder");
+    area.setAttribute("aria-label", t("step_note"));
+    area.value = stepNotes[k] ?? "";
+    box.replaceChildren(area);
+    area.focus();
+    area.addEventListener("input", () => {
+      if (area.value.trim()) stepNotes[k] = area.value;
+      else delete stepNotes[k];
+      save(keyStepNotes, Object.keys(stepNotes).length ? stepNotes : undefined);
+    });
+    const close = () => {
+      box.innerHTML = stepNoteHTML(li);
+      paintNotesToggle();
+    };
+    area.addEventListener("blur", close);
+    area.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        area.blur();
+        box.querySelector<HTMLElement>("button")?.focus();
+      }
+    });
+  }
+
+  // The reader's notes for exports: only those on steps the recipe shows now.
+  function readerNotes(): ReaderNotes {
+    const recipe = load<string>(keyNotes, "");
+    const keys = new Set([...document.querySelectorAll<HTMLElement>("#steps .step")].map((s) => s.dataset.k ?? ""));
+    const steps = Object.fromEntries(Object.entries(stepNotes).filter(([k, v]) => keys.has(k) && v.trim()));
+    return { recipe: recipe.trim() ? recipe : undefined, steps };
+  }
+
+  // "Include your notes" in the export menu, offered when there are some.
+  function paintNotesToggle(): void {
+    const wrap = $("export-notes-wrap");
+    if (!wrap) return;
+    const n = readerNotes();
+    wrap.hidden = !n.recipe && Object.keys(n.steps ?? {}).length === 0;
   }
 
   function paintSteps(): void {
@@ -366,12 +443,18 @@ export function initRecipe(): void {
     }
     const swap = el.closest<HTMLElement>(".swap-btn");
     if (swap) return openSwap(swap.dataset.swap ?? "");
+    const note = el.closest<HTMLElement>(".step-comment-add, .step-comment-text");
+    if (note) {
+      const li = note.closest<HTMLElement>(".step");
+      if (li) editStepNote(li);
+      return;
+    }
     // Tapping an ingredient in a step ticks it off.
     const ref = el.closest<HTMLElement>(".step .ref[data-ing]");
     if (ref) return toggleChecked(ref.dataset.ing ?? "");
     const num = el.closest<HTMLElement>(".step-num");
     const step = el.closest<HTMLElement>(".step");
-    if (step && !el.closest("a, button:not(.step-num)")) {
+    if (step && !el.closest("a, button:not(.step-num), .step-comment")) {
       const n = Number(step.dataset.n);
       if (num || !cooking) {
         if (done.has(n)) done.delete(n);
@@ -486,12 +569,13 @@ export function initRecipe(): void {
     const kind = (e.target as Element).closest<HTMLElement>("[data-export]")?.dataset.export;
     if (!kind || !model) return;
     menu.open = false;
-    const md = toMarkdown(data, c, model, state.options ?? {});
+    const withNotes = $<HTMLInputElement>("export-notes")?.checked !== false;
+    const md = toMarkdown(data, c, model, state.options ?? {}, withNotes ? readerNotes() : {});
     if (kind === "print") print();
     else if (kind === "md") download(`${data.slug}.md`, md);
     else {
       try {
-        await navigator.clipboard.writeText(md.replace(/^#+ |\*\*|\*|^> /gm, ""));
+        await navigator.clipboard.writeText(md.replace(/^#+ |\*\*|\*/gm, "").replace(/^( *)> ?/gm, "$1"));
         toast(t("copied"));
       } catch {
         toast(t("copy_failed"));
@@ -505,10 +589,24 @@ export function initRecipe(): void {
   // Personal notes, kept on this device.
   const notes = $<HTMLTextAreaElement>("my-notes-text");
   if (notes) {
-    notes.value = load<string>(`gc:n:${data.slug}`, "");
+    notes.value = load<string>(keyNotes, "");
     if (notes.value) ($("my-notes") as HTMLDetailsElement).open = true;
-    notes.addEventListener("input", () => save(`gc:n:${data.slug}`, notes.value.trim() ? notes.value : undefined));
+    notes.addEventListener("input", () => {
+      save(keyNotes, notes.value.trim() ? notes.value : undefined);
+      paintNotesToggle();
+    });
   }
+  const exportNotes = $<HTMLInputElement>("export-notes");
+  // Whether exports (and printing, however it's started) include them.
+  const paintExportNotes = (on: boolean) => {
+    if (exportNotes) exportNotes.checked = on;
+    document.body.classList.toggle("print-no-notes", !on);
+  };
+  paintExportNotes(load<boolean>("gc:export-notes", true));
+  exportNotes?.addEventListener("change", () => {
+    save("gc:export-notes", exportNotes.checked ? undefined : false);
+    paintExportNotes(exportNotes.checked);
+  });
   $("share")?.addEventListener("click", async () => {
     const url = shareURL(true);
     try {
@@ -543,6 +641,7 @@ export function initRecipe(): void {
     // Server-rendered markup already matches the default state.
     model = render(c, state);
     paintChecked();
+    paintStepNotes();
     paintSteps();
     syncSheet();
     paintMeta();

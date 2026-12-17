@@ -130,6 +130,11 @@ ui:
   saved: Guardadas
   my_notes: Tus notas
   my_notes_placeholder: Notas para la próxima vez (se guardan en este dispositivo)
+  step_note: Tu nota
+  step_note_add: Añadir una nota
+  step_note_edit: Editar tu nota del paso {n}
+  step_note_placeholder: Una nota para este paso (se guarda en este dispositivo)
+  export_notes: Incluir tus notas
   prev_step: Paso anterior
   next_step: Paso siguiente
   step_of: "Paso {n} de {total}"

@@ -64,7 +64,25 @@ function uses(it: IngM): string {
   return it.uses.map((u) => t("uses", { q: u.q, n: num(u.n) })).join(" · ");
 }
 
-export function toMarkdown(meta: Meta, c: Compiled, m: Model, opts: Record<string, Value>): string {
+/** The reader's own notes: on the whole recipe, and on steps by their key. */
+export interface ReaderNotes {
+  recipe?: string;
+  steps?: Record<string, string>;
+}
+
+// A reader's note as a quote, each line prefixed by indent.
+function quote(indent: string, label: string, text: string): string {
+  const lines = text.trim().split(/\r?\n/);
+  return `${lines.map((l, i) => `${indent}>${i === 0 ? ` **${label}:** ${l}` : l ? ` ${l}` : ""}`).join("\n")}\n`;
+}
+
+export function toMarkdown(
+  meta: Meta,
+  c: Compiled,
+  m: Model,
+  opts: Record<string, Value>,
+  notes: ReaderNotes = {},
+): string {
   let b = `# ${meta.title}\n\n`;
   if (meta.description) b += `${meta.description}\n\n`;
   b += `**${[m.yield, ...m.times.map((x) => `${x.label} ${x.text}`)].join(" · ")}**\n\n`;
@@ -91,6 +109,8 @@ export function toMarkdown(meta: Meta, c: Compiled, m: Model, opts: Record<strin
     for (const st of s.items) {
       b += `${num(st.n)}. ${stepText(st.segs)}\n`;
       if (st.note) b += `   *${st.note}*\n`;
+      const mine = notes.steps?.[st.k]?.trim();
+      if (mine) b += `\n${quote("   ", t("step_note"), mine)}\n`;
     }
     b += "\n";
   }
@@ -100,6 +120,8 @@ export function toMarkdown(meta: Meta, c: Compiled, m: Model, opts: Record<strin
     for (const n of tips) b += `- ${n.text}\n`;
     b += "\n";
   }
+  const mine = notes.recipe?.trim();
+  if (mine) b += `## ${t("my_notes")}\n\n${mine}\n\n`;
   const line = creditLine(meta.source, (label, url) => `[${label}](${url})`);
   if (line) b += `${line}\n`;
   return `${b.replace(/\n+$/, "")}\n`;

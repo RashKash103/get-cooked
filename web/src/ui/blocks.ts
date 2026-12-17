@@ -127,7 +127,7 @@ export function renderSteps(m: Model, base: string): string {
     for (const st of sec.items) {
       const n = num(st.n);
       const label = t("step", { n });
-      s += `<li class="step" data-n="${st.n}"><button type="button" class="step-num" aria-label="${esc(t("mark_done", { n }))}">${n}</button><div class="step-body"><p class="step-text">${renderSegs(st.segs, base, label)}</p>`;
+      s += `<li class="step" data-n="${st.n}" data-k="${esc(st.k)}"><button type="button" class="step-num" aria-label="${esc(t("mark_done", { n }))}">${n}</button><div class="step-body"><p class="step-text">${renderSegs(st.segs, base, label)}</p>`;
       if (st.note) s += `<p class="step-note">${esc(st.note)}</p>`;
       if (st.image) s += `<img class="step-img" src="${esc(st.image)}" alt="" loading="lazy">`;
       s += `</div></li>`;

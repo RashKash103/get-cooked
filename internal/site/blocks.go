@@ -176,8 +176,8 @@ func renderSteps(m *runtime.Model, base string, cat *i18n.Catalog) string {
 		for _, st := range s.Items {
 			n := cat.Num(fmt.Sprint(st.N))
 			label := cat.T("step", "n", n)
-			fmt.Fprintf(&sb, `<li class="step" data-n="%d"><button type="button" class="step-num" aria-label="%s">%s</button><div class="step-body"><p class="step-text">%s</p>`,
-				st.N, esc(cat.T("mark_done", "n", n)), n, renderSegs(st.Segs, base, label))
+			fmt.Fprintf(&sb, `<li class="step" data-n="%d" data-k="%s"><button type="button" class="step-num" aria-label="%s">%s</button><div class="step-body"><p class="step-text">%s</p>`,
+				st.N, esc(st.K), esc(cat.T("mark_done", "n", n)), n, renderSegs(st.Segs, base, label))
 			if st.Note != "" {
 				sb.WriteString(`<p class="step-note">` + esc(st.Note) + `</p>`)
 			}
